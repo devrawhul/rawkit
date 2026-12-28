@@ -23,24 +23,27 @@ Requires Python 3 and ffmpeg/ffprobe on your PATH.
 
 ## Web app (no install, phone-friendly)
 
-A mobile-friendly web version lives in `docs/` and is hosted on GitHub Pages:
-**https://devrawhul.github.io/endslate-adder/**
+**Rawkit** — a mobile-friendly web app — lives in `docs/` and is hosted on
+GitHub Pages: **https://devrawhul.github.io/endslate-adder/**
 
-Open it on any phone or computer, pick videos or a whole folder, and tap
-**Add endslate**. Videos are processed entirely on the device with
-ffmpeg.wasm — nothing is uploaded to a server. It's best for short clips;
-long videos are faster in the desktop app.
+Open it on any phone or computer, pick videos or a whole folder, and use
+**Add Endslate** or **Add Text**. Videos are processed entirely on the
+device with ffmpeg.wasm — nothing is uploaded to a server. It's best for
+short clips; long videos are faster in the desktop app.
 
-Features: drag & drop files or folders, multi-video selection with
-**Select all**, batch processing with per-video status, a Save button for
-every finished clip, **Save all as .zip** to download every finished video
-in one file, an adjustable endslate start (0–3 s before the end), and a
-custom endslate picker — use your own WebM/MOV with transparency instead of
-the built-in Lenskart endslate (its length and audio are detected
-automatically).
+Working tools:
+- **Add Endslate** — the built-in endslate or your own WebM/MOV with
+  transparency, an adjustable start (0–3 s before the end), batch
+  rendering with per-video status, and **Save all as .zip**.
+- **Add Text** — per-video hooks from a CSV (only the Hook column) or
+  pasted lines, with Style, Weight, Size, Color and Position controls.
+  Fewer hooks than videos? Hooks repeat in order so every clip gets text.
+  A bottom-safe dark gradient keeps captions readable on Reels.
 
-The web app uses a web-optimized endslate (`docs/endslate.webm`, VP9 with
-alpha) and a self-hosted ffmpeg.wasm engine (`docs/vendor/`).
+Video clone, Video generator and BGM adder are marked **Coming soon**.
+Finished clips can be previewed before downloading, from both Progress and
+Downloads. The app uses a web-optimized endslate (`docs/endslate.webm`,
+VP9 with alpha) and a self-hosted ffmpeg.wasm engine (`docs/vendor/`).
 
 ## Use it
 

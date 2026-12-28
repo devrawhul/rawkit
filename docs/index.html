@@ -3,222 +3,1628 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Reel Finisher — add the Lenskart endslate</title>
-<meta name="description" content="Add the Lenskart endslate to your video in one tap. Free, no sign-up, your video never leaves your device.">
+<title>Rawkit — video tools that never leave your device</title>
+<meta name="description" content="Add endslates and text to your videos in one tap. Free, private — everything is processed on your device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0e1014;--panel:#171a21;--line:#262b36;--text:#e8eaef;--muted:#9aa3b2;--accent:#5b8cff;--ok:#34d399;--err:#f87171}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;min-height:100vh}
-.wrap{max-width:560px;margin:0 auto;padding:28px 18px 64px}
-h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}
-.sub{color:var(--muted);margin:0 0 22px;font-size:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
-.pick{display:flex;flex-direction:column;align-items:center;gap:12px;border:2px dashed #35405a;border-radius:16px;padding:36px 18px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
-.pick:active{border-color:var(--accent)}
-.pick.drag{border-color:var(--accent);background:#12233f}
-.pick .icon{font-size:40px}
-.pick b{font-size:18px}
-.pick span{color:var(--muted);font-size:13px}
-.btn{display:block;width:100%;background:#222836;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:15px;font-size:16px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;margin-top:10px}
-.btn:active{border-color:#3a4356}
-.primary{background:var(--accent);border-color:var(--accent);color:#08101f}
-.primary:disabled{opacity:.45}
-.ghost{background:transparent}
+:root{
+  --bg:#fbfbfd; --ink:#17171c; --muted:#9a9aa4; --line:#ececf1;
+  --brand:#5e6eac; --brand-ink:#4c5c99; --brand-soft:#e7ebf8; --brand-shadow:rgba(94,110,172,.28); --chip:#f0f0f4; --chip-text:#6d6d78;
+  --coral:#e4726b; --ok:#1f9d63;
+}
+*{box-sizing:border-box; margin:0; padding:0}
+html,body{user-select:none; -webkit-user-select:none}
+input, textarea, [contenteditable]{user-select:text; -webkit-user-select:text}
+img{-webkit-user-drag:none}
+html,body{min-height:100%}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size:15px; line-height:1.5; -webkit-tap-highlight-color:transparent;
+  -webkit-text-size-adjust:100%; text-size-adjust:100%;
+}
+button{font:inherit}
+svg{display:block}
+.ic{width:20px;height:20px}
+.muted{color:var(--muted)}
 .hidden{display:none!important}
-.row{display:flex;gap:10px}.row>*{flex:1}
-.small{font-size:12px;color:var(--muted)}
-.file{font-size:14px;word-break:break-all}
-.bar{height:10px;background:#0f1218;border-radius:99px;overflow:hidden;border:1px solid var(--line);margin-top:14px}
-.bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
-.stage{font-size:14px;margin-top:12px;min-height:20px}
-video{width:100%;border-radius:12px;background:#000;margin-top:6px}
-.ok{color:var(--ok)}.err{color:var(--err);white-space:pre-wrap;font-size:13px;margin-top:10px}
-.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:22px;line-height:1.7}
-.foot a{color:var(--accent)}
-.badge{display:inline-block;background:#12233f;color:#8db3ff;border-radius:99px;padding:3px 11px;font-size:12px;font-weight:600;margin-bottom:12px}
-.selbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-.selbar label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer}
-.selbar input{width:18px;height:18px}
-.vrow{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer;margin:0}
-.vrow input{width:18px;height:18px;flex-shrink:0}
-.vrow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vrow .s{margin-left:auto;color:var(--muted);font-size:12px;flex-shrink:0}
-.ov{margin:16px 0 4px}
-.ov label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
-.ov input{width:100%}
-.qrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
-.qrow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qrow .st{margin-left:auto;font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;flex-shrink:0}
-.st-queued{background:#232836;color:var(--muted)}
-.st-rendering{background:#1d2b4d;color:#8db3ff}
-.st-done{background:#10362b;color:var(--ok)}
-.st-error{background:#3c1a1a;color:var(--err)}
-.resrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
-.resrow .n{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.resrow a{flex-shrink:0;margin:0;width:auto;padding:9px 13px;font-size:13px}
+
+/* ---------- top nav ---------- */
+.topnav{height:72px; background:#fff; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 44px; gap:30px; position:sticky; top:0; z-index:30}
+.topnav .logo{font-size:23px; font-weight:800; letter-spacing:-.02em; cursor:pointer}
+.topnav .links{display:flex; gap:6px; margin-left:10px}
+.topnav .links a{font-size:13.5px; font-weight:600; color:#6d6d78; text-decoration:none; padding:9px 15px; border-radius:999px; cursor:pointer}
+.topnav .links a.active{background:var(--brand); color:#fff; font-weight:500}
+.mobile-nav{display:none}
+.topnav .search{margin-left:auto; display:flex; align-items:center; gap:8px; background:var(--chip); border-radius:999px; padding:9px 15px; color:#8a8a93; width:230px}
+.topnav .search svg{width:15px;height:15px; flex-shrink:0}
+.topnav .search input{border:0; outline:0; background:transparent; font:inherit; font-size:13px; width:100%; color:var(--ink)}
+.topnav .search input::placeholder{color:#8a8a93}
+.avatar{width:36px;height:36px;border-radius:50%;background:#dfe4f5;display:grid;place-items:center;color:#4c5c99;font-weight:800;font-size:13px; flex-shrink:0}
+.create-wrap{position:relative}
+.create-menu{position:absolute; right:0; top:48px; background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:0 18px 44px rgba(30,30,60,.16); padding:8px; width:230px; z-index:40}
+.create-menu button{display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; padding:11px 12px; border-radius:11px; font-size:13.5px; font-weight:600; color:var(--ink); cursor:pointer; text-align:left}
+.create-menu button:hover{background:var(--chip)}
+.create-menu button svg{width:17px;height:17px; color:var(--brand-ink)}
+.create-menu button small{margin-left:auto; font-size:10px; font-weight:700; color:var(--muted)}
+
+/* ---------- shared ---------- */
+.wrap{max-width:1120px; margin:0 auto; padding:30px 64px 64px}
+.btn{
+  border:0; font:inherit; font-weight:700; font-size:14px; cursor:pointer;
+  border-radius:14px; padding:13px 20px; display:inline-flex; align-items:center; gap:9px;
+  text-decoration:none; transition:transform .05s;
+}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--brand); color:#fff; box-shadow:0 8px 18px var(--brand-shadow)}
+.btn.primary:disabled{opacity:.45; cursor:not-allowed; box-shadow:none}
+.btn.secondary:disabled{opacity:.45; cursor:not-allowed}
+.btn.secondary{background:var(--chip); color:#4a4a55}
+.btn.ghost{background:transparent; color:#6d6d78}
+.btn.block{width:100%; justify-content:center; padding:16px; font-size:15px; border-radius:16px}
+.btn svg{width:17px;height:17px}
+.card{background:#fff; border:1px solid var(--line); border-radius:24px; box-shadow:0 8px 22px rgba(30,30,60,.05)}
+.pad{padding:24px}
+.pad h3{font-size:16px; font-weight:800; margin-bottom:4px}
+.pad .hint{font-size:12.5px; color:var(--muted); line-height:1.5}
+.chip{border:0; font:inherit; font-size:13.5px; font-weight:600; padding:10px 17px; border-radius:999px; background:var(--chip); color:var(--chip-text); white-space:nowrap; cursor:pointer}
+.chip.active{background:var(--brand); color:#fff; font-weight:500; box-shadow:0 6px 14px var(--brand-shadow)}
+.pill{display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700; padding:4px 11px; border-radius:999px}
+.pill.queued{background:#f0f0f4; color:#8a8a93}
+.pill.rendering{background:var(--brand-soft); color:var(--brand-ink)}
+.pill.done{background:#dcf3e8; color:#1f9d63}
+.pill.error{background:#fbe0e0; color:#d34545}
+.pill.cancelled{background:#f0f0f4; color:#8a8a93}
+
+/* ---------- home ---------- */
+.hero{position:relative; height:218px; border-radius:26px; background:var(--coral); overflow:hidden; display:flex; align-items:center}
+.hero .copy{position:relative; z-index:2; padding:0 40px; width:60%}
+.hero h1{color:#fff; font-size:34px; font-weight:800; letter-spacing:-.02em}
+.hero p{color:rgba(255,255,255,.92); font-size:16px; margin-top:6px; font-weight:500}
+.hero .photo{position:absolute; right:0; top:0; bottom:0; width:46%; clip-path:polygon(22% 0,100% 0,100% 100%,0 100%)}
+.hero .photo img{width:100%; height:100%; object-fit:cover; object-position:center 22%}
+.web-chips{display:flex; gap:10px; margin:24px 0 22px; flex-wrap:wrap}
+.web-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px}
+.tile{border-radius:24px; padding:18px 18px 20px; color:#fff; min-height:178px; display:flex; flex-direction:column; box-shadow:0 8px 18px rgba(30,30,60,.10); position:relative; overflow:hidden; border:0; text-align:left; cursor:pointer; font:inherit; transition:transform .12s, box-shadow .12s}
+.tile:hover{transform:translateY(-3px); box-shadow:0 14px 26px rgba(30,30,60,.16)}
+.tile .top{display:flex; justify-content:space-between; align-items:flex-start}
+.tile .ic-box{width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.22);display:grid;place-items:center}
+.tile .ic-box svg{width:22px;height:22px}
+.tile .corner{width:27px;height:27px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;color:rgba(255,255,255,.92)}
+.tile .corner svg{width:14px;height:14px}
+.tile h3{margin:auto 0 4px; font-size:18px; font-weight:800; letter-spacing:-.01em}
+.tile p{font-size:12.5px; font-weight:500; color:rgba(255,255,255,.88); line-height:1.45}
+.tile .soon{position:absolute; top:16px; right:16px; background:rgba(255,255,255,.24); color:#fff; font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:5px 10px; border-radius:999px}
+.t-end{background:#5e6eac}.t-text{background:#80a59e}.t-clone{background:#f19e58}.t-gen{background:#d7889d}.t-bgm{background:#4b93a8}
+.empty-grid{grid-column:1/-1; text-align:center; color:var(--muted); padding:44px 0; font-size:14px}
+.privacy-note{display:flex; align-items:center; gap:10px; justify-content:center; color:var(--muted); font-size:12.5px; margin-top:30px}
+.privacy-note svg{width:15px;height:15px}
+
+/* ---------- flow shared ---------- */
+.flow-head{display:flex; align-items:center; gap:16px; margin-bottom:22px}
+.back{width:42px;height:42px;border-radius:14px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;color:#4a4a55; cursor:pointer; flex-shrink:0}
+.back svg{width:19px;height:19px}
+.flow-head h2{font-size:25px; font-weight:800; letter-spacing:-.02em}
+.flow-head .sub{font-size:13px; color:var(--muted); margin-top:2px}
+.steps{margin-left:auto; display:flex; align-items:center; gap:8px}
+.head-actions{margin-left:auto; display:flex; gap:8px; align-items:center; flex-shrink:0}
+.step{display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#a4a4ae; white-space:nowrap}
+.step .dot{width:24px;height:24px;border-radius:50%;background:#ececf1;display:grid;place-items:center;font-size:11px}
+.step.active{color:var(--brand-ink)}
+.step.active .dot{background:var(--brand); color:#fff}
+.step.done{color:var(--ok)}
+.step.done .dot{background:#dcf3e8; color:var(--ok)}
+.step-sep{width:22px; height:2px; background:#e6e6ec; border-radius:2px}
+.flow-grid{display:grid; grid-template-columns:1.25fr .85fr; gap:20px; align-items:start}
+.drop{border:2px dashed #cfd4e2; border-radius:20px; padding:40px 24px; text-align:center; background:#fafafd; transition:border-color .15s, background .15s}
+.drop.drag{border-color:var(--brand); background:var(--brand-soft)}
+.drop .big{width:62px;height:62px;border-radius:20px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;margin:0 auto 14px}
+.drop .big svg{width:28px;height:28px}
+.drop b{font-size:18px; display:block; margin-bottom:6px}
+.drop p{font-size:13px; color:var(--muted); line-height:1.6}
+.drop .btns{display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap}
+.es-option{display:flex; gap:14px; align-items:center; border:2px solid var(--line); border-radius:18px; padding:14px; margin-top:12px; cursor:pointer; background:#fff}
+.es-option.selected{border-color:var(--brand); background:var(--brand-soft)}
+.es-thumb{width:58px; height:74px; border-radius:13px; flex-shrink:0; display:grid; place-items:center; color:#fff; background:var(--brand)}
+.es-thumb.custom{background:#80a59e}
+.es-thumb svg{width:24px;height:24px}
+.es-option .t{font-size:14px; font-weight:800}
+.es-option .d{font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.45; word-break:break-word}
+.radio{margin-left:auto; width:20px; height:20px; border-radius:50%; border:2px solid #cfd4e2; flex-shrink:0; display:grid; place-items:center}
+.es-option.selected .radio{border-color:var(--brand); background:var(--brand)}
+.es-option.selected .radio::after{content:""; width:8px; height:8px; border-radius:50%; background:#fff}
+.flow-actions{display:flex; gap:12px; margin-top:22px; align-items:center}
+.flow-actions .primary{margin-left:auto}
+.field-label{display:block; font-size:13px; font-weight:700; margin:18px 0 10px}
+.text-input{width:100%; border:2px solid var(--line); border-radius:14px; padding:13px 15px; font:inherit; font-size:14px; outline:none; background:#fff; color:var(--ink); resize:vertical}
+.text-input:focus{border-color:var(--brand)}
+.selbar{display:flex; align-items:center; gap:10px; padding:14px 20px; border-bottom:1px solid var(--line); font-size:13px; font-weight:700}
+.selbar .count{margin-left:auto; color:var(--muted); font-weight:600; font-size:12px}
+.selbar label{display:flex; align-items:center; gap:10px; cursor:pointer}
+.checkbox{width:19px;height:19px;border-radius:6px;border:2px solid #cfd4e2;display:grid;place-items:center;flex-shrink:0;background:#fff; cursor:pointer}
+.checkbox.on{background:var(--brand); border-color:var(--brand)}
+.checkbox svg{width:12px;height:12px;color:#fff}
+.vrow{display:flex; align-items:center; gap:13px; padding:13px 20px; border-bottom:1px solid #f2f2f6; font-size:13.5px; cursor:pointer}
+.vrow:last-child{border-bottom:0}
+.vrow .thumb{width:44px;height:34px;border-radius:9px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;flex-shrink:0}
+.vrow .thumb svg{width:18px;height:18px}
+.vrow .name{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.vrow .size{margin-left:auto; color:var(--muted); font-size:12px; flex-shrink:0}
+.hook-input{font:inherit; font-size:12px}
+.hint-mobile{display:none}
+.setting{padding:13px 18px; border-bottom:1px solid #f2f2f6}
+.setting:last-child{border-bottom:0}
+.setting>label{display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:12px}
+.setting>label b{color:var(--brand-ink)}
+.es-current{display:flex; align-items:center; gap:13px}
+.es-current .es-thumb{width:46px; height:58px; border-radius:11px}
+.es-current .t{font-size:13.5px; font-weight:800}
+.es-current .d{font-size:11.5px; color:var(--muted); margin-top:2px}
+.change{margin-left:auto; font-size:12px; font-weight:700; color:var(--brand-ink); cursor:pointer; background:none; border:0; flex-shrink:0}
+.slider-input{width:100%; accent-color:var(--brand); cursor:pointer}
+.pos-row{display:flex; gap:8px}
+.swatch-row{display:flex; gap:10px}
+.swatch{width:30px; height:30px; border-radius:50%; border:2px solid var(--line); cursor:pointer; padding:0}
+body.flow-lock{overflow:hidden; height:100vh}
+body.flow-lock .wrap{height:calc(100vh - 72px); display:flex; flex-direction:column; overflow:hidden; padding-bottom:22px}
+body.flow-lock .flow-head{flex-shrink:0}
+body.flow-lock .flow-grid, body.flow-lock .done-grid{flex:1; min-height:0; align-items:start}
+body.flow-lock .flow-grid > div, body.flow-lock .done-grid > div{min-height:0; max-height:100%; overflow-y:auto}
+body.flow-lock #app > .card{max-height:100%; overflow-y:auto}
+.list-card{display:flex; flex-direction:column; min-height:0; max-height:100%}
+.list-scroll{overflow-y:auto; min-height:0; scrollbar-width:thin; scrollbar-color:#d6d6e0 transparent}
+.list-scroll::-webkit-scrollbar{width:8px}
+.list-scroll::-webkit-scrollbar-thumb{background:#d6d6e0; border-radius:99px}
+.map-row.sel{background:var(--brand-soft)}
+.map-row.prev{box-shadow:inset 3px 0 var(--brand)}
+.map-row.focus{outline:2px solid var(--brand); outline-offset:-2px; border-radius:12px}
+.keys-bar{background:#fff; border:1px solid var(--line); border-radius:16px; box-shadow:0 8px 22px rgba(30,30,60,.05); padding:12px 14px; font-size:11px; flex-shrink:0}
+.keys-bar .kh{display:flex; align-items:center; justify-content:space-between; font-weight:800; font-size:11.5px; margin-bottom:8px}
+.keys-bar .kh button{border:0; background:transparent; cursor:pointer; color:var(--muted); padding:2px; display:grid; place-items:center}
+.keys-bar .kh button svg{width:13px; height:13px}
+.keys-row{display:flex; align-items:center; gap:5px; padding:4px 0; color:#6d6d78; font-weight:600}
+.keys-row span{margin-left:auto}
+.kbd{display:inline-grid; place-items:center; min-width:20px; height:19px; padding:0 5px; border:1px solid #dcdce6; border-bottom-width:2px; border-radius:5px; background:#fafafd; font:700 10px Inter, sans-serif; color:#4a4a55}
+.keys-open{position:fixed; right:16px; top:50%; transform:translateY(-50%); z-index:60; width:42px; height:42px; border-radius:14px; border:1px solid var(--line); background:#fff; box-shadow:0 12px 30px rgba(30,30,60,.16); display:grid; place-items:center; cursor:pointer; color:var(--brand-ink)}
+.keys-open svg{width:19px; height:19px}
+@media (max-width:1200px){.keys-bar,.keys-open{display:none}}
+.es-option.drag{border-color:var(--brand); background:var(--brand-soft)}
+.pos-mini{width:27px; height:23px; border-radius:7px; border:1.5px solid var(--line); background:#fff; display:grid; place-items:center; cursor:pointer; color:#9a9aa4; padding:0}
+.pos-mini svg{width:13px; height:13px}
+.pos-mini.on{border-color:var(--brand); color:var(--brand-ink); background:var(--brand-soft)}
+.swatch.sel{outline:3px solid var(--brand); outline-offset:2px}
+.out-line{display:flex; justify-content:space-between; font-size:13px; padding:6px 0}
+.out-line span{color:var(--muted)}
+.out-line b{font-weight:700}
+.preview-box{position:relative; border-radius:20px; overflow:hidden; background:#000; display:flex; align-items:center; justify-content:center}
+.preview-stage{position:relative; line-height:0; box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.preview-stage video{display:block; width:100%; height:100%}
+.preview-box .ph{color:#6f6f7a; font-size:13px; display:flex; flex-direction:column; align-items:center; gap:10px}
+.preview-box .ph svg{width:30px;height:30px}
+.preview-text{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 8%; pointer-events:none; overflow:hidden; line-height:1.25; font-weight:800}
+.preview-text.pos-top{justify-content:flex-start}
+.preview-text.pos-bottom{justify-content:flex-end}
+
+/* The Add Text editor uses the full window width; other pages stay inset. */
+body.text-wide .wrap{max-width:1240px; padding-left:28px; padding-right:28px}
+
+/* ---------- Add Text: three-column editor ---------- */
+.text-grid{display:grid; grid-template-columns:minmax(300px,1.12fr) minmax(260px,1fr) minmax(280px,.9fr); gap:18px; align-items:stretch; min-height:0}
+body.flow-lock .text-grid{flex:1}
+.text-grid > .col{min-height:0; max-height:100%; display:flex; flex-direction:column; gap:14px}
+.text-grid .panel-card{background:#fff; border:1px solid var(--line); border-radius:20px; box-shadow:0 8px 22px rgba(30,30,60,.05); display:flex; flex-direction:column; min-height:0; max-height:100%}
+.panel-head{display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); font-size:12.5px; font-weight:800; letter-spacing:.01em; flex-shrink:0}
+.panel-head .hint{margin-left:auto; font-weight:600; font-size:11.5px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:58%}
+.panel-head .ratio{margin-left:auto; font-size:10.5px; font-weight:800; letter-spacing:.04em; color:var(--brand-ink); background:var(--brand-soft); padding:4px 9px; border-radius:99px}
+.icon-btn{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:#6d6d78;flex-shrink:0}
+.icon-btn:hover{color:var(--brand-ink);border-color:var(--brand)}
+.icon-btn svg{width:15px;height:15px}
+.text-grid .list-card{flex:1}
+.preview-col{justify-content:flex-start}
+.preview-col .panel-card{flex:0 1 auto; width:100%}
+.preview-canvas{flex:0 0 auto; min-height:0; display:flex; align-items:center; justify-content:center; padding:14px; background:#f5f5f8; border-radius:0 0 20px 20px}
+.preview-box{position:relative; border-radius:16px; overflow:hidden; background-color:#17171c; background-image:radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px); background-size:13px 13px; display:flex; align-items:center; justify-content:center; box-shadow:0 10px 26px rgba(20,20,35,.18)}
+.preview-box .ph{position:absolute; inset:0; color:#8a8a96; font-size:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:20px}
+.preview-box .ph svg{width:26px;height:26px}
+.preview-foot{padding:10px 14px; font-size:11px; color:var(--muted); text-align:center; border-top:1px solid var(--line); flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.preview-text{white-space:pre-wrap}
+.preview-shade{position:absolute; left:0; right:0; bottom:0; height:45%; background:linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.42)); pointer-events:none; display:none}
+.props-card{overflow-y:auto; scrollbar-width:thin; scrollbar-color:#d6d6e0 transparent}
+.prop{padding:15px 18px; flex-shrink:0}
+.prop>label{display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#4a4a55; margin-bottom:11px}
+.prop>label b{color:var(--brand-ink); font-size:12px; font-weight:800}
+.prop>label .hint{font-weight:600; font-size:11px; color:var(--muted)}
+.seg-fill{display:flex; gap:6px}
+.seg-fill .chip{flex:1; padding:9px 6px; font-size:12px; text-align:center; justify-content:center}
+.range-line{display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:#4a4a55; margin:16px 0 6px}
+.range-line b{color:var(--brand-ink); font-size:12px; font-weight:800}
+.size-row{display:flex; align-items:center; gap:10px}
+.size-row .slider-input{flex:1; min-width:0}
+.num-input{width:52px; flex-shrink:0; border:1.5px solid var(--line); border-radius:9px; padding:6px 6px; font:inherit; font-size:12px; font-weight:700; text-align:center; outline:none; background:#fff; color:var(--ink); -moz-appearance:textfield}
+.num-input::-webkit-outer-spin-button, .num-input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.num-input:focus{border-color:var(--brand)}
+.prop .swatch-row{gap:9px; flex-wrap:wrap}
+.prop .swatch{width:27px; height:27px}
+.swatch-pick{position:relative; width:27px; height:27px; border-radius:50%; border:2px solid var(--line); cursor:pointer; padding:0; flex-shrink:0; background:conic-gradient(#f19e58,#d7889d,#5e6eac,#80a59e,#f2c14e,#f19e58)}
+.swatch-pick input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:0; padding:0}
+.swatch-pick.sel{outline:3px solid var(--brand); outline-offset:2px}
+.props-actions{margin-top:auto; display:flex; gap:10px; align-items:center; flex-shrink:0}
+.props-actions .primary{flex:1; justify-content:center}
+button:focus-visible, input:focus-visible, textarea:focus-visible, .vrow:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
+
+/* ---------- processing / done ---------- */
+.progress-card{padding:28px}
+.progress-card h3{font-size:19px; font-weight:800}
+.bar{height:12px; background:#f0f0f4; border-radius:99px; overflow:hidden; margin-top:18px; border:1px solid var(--line)}
+.bar i{display:block; height:100%; width:0; background:var(--brand); border-radius:99px; transition:width .2s}
+.stage{font-size:13px; color:#6d6d78; margin-top:12px}
+.qrow{display:flex; align-items:center; gap:12px; padding:15px 20px; border-bottom:1px solid #f2f2f6; font-size:13px}
+.qrow:last-child{border-bottom:0}
+.qrow .n{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.qrow .st{margin-left:auto; flex-shrink:0}
+.done-grid{display:grid; grid-template-columns:1.15fr .85fr; gap:20px; align-items:start}
+.preview{position:relative; border-radius:20px; overflow:hidden; background:#141419; aspect-ratio:16/10; display:grid; place-items:center}
+.preview video{width:100%; height:100%; object-fit:contain; display:block; background:#000}
+.preview .tag{position:absolute; left:14px; bottom:14px; background:rgba(0,0,0,.55); color:#fff; font-size:11px; font-weight:600; padding:5px 11px; border-radius:99px; pointer-events:none}
+.done-actions{display:flex; gap:10px; margin-top:16px}
+.done-actions .btn{flex:1; justify-content:center}
+.resrow{display:flex; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid #f2f2f6; font-size:13px}
+.resrow:last-child{border:0}
+.resrow .n{font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.resrow .btn{margin-left:auto; padding:9px 14px; font-size:12px; border-radius:11px; flex-shrink:0}
+.res-actions{margin-left:auto; display:flex; gap:8px; align-items:center; flex-shrink:0}
+.res-actions .btn{margin-left:0}
+.res-actions .btn svg, .jobrow .btn svg{width:14px; height:14px}
+.jobrow{flex-wrap:wrap}
+.jobrow .preview-btn{margin-left:8px}
+.modal{position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:20px; background:rgba(15,15,25,.66); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px)}
+.modal-card{width:min(860px,100%); max-height:92vh; overflow:auto; background:#fff; border-radius:22px; padding:16px; box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.modal-head{display:flex; align-items:center; gap:12px; margin-bottom:12px}
+.modal-title{font-weight:800; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.modal-head .icon-btn{margin-left:auto; flex-shrink:0}
+.modal-video{display:block; width:100%; max-height:70vh; border-radius:14px; background:#000}
+.modal-foot{display:flex; align-items:center; gap:12px; margin-top:14px; font-size:12px; color:var(--muted)}
+.modal-foot .btn{margin-left:auto}
+.jobrow{display:flex; align-items:center; gap:14px; padding:16px 20px; border-bottom:1px solid #f2f2f6; font-size:13.5px}
+.jobrow:last-child{border-bottom:0}
+.jobrow .t{font-weight:700}
+.jobrow .d{font-size:12px; color:var(--muted); margin-top:2px}
+.jobrow .st{margin-left:auto}
+.empty{text-align:center; padding:56px 24px; color:var(--muted)}
+.empty .big{width:62px;height:62px;border-radius:20px;background:var(--chip);display:grid;place-items:center;margin:0 auto 16px; color:#a4a4ae}
+.empty .big svg{width:28px;height:28px}
+.empty b{display:block; color:var(--ink); font-size:16px; margin-bottom:6px}
+.empty p{font-size:13px; line-height:1.6}
+.report-grid{display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start}
+
+/* ---------- toast ---------- */
+#toast{position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px); background:#17171c; color:#fff; font-size:13.5px; font-weight:600; padding:13px 22px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:100; box-shadow:0 12px 30px rgba(0,0,0,.25)}
+#toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+/* ---------- responsive ---------- */
+@media (max-width:1000px){
+  .topnav{padding:0 20px; gap:16px}
+  .topnav .links{display:none}
+  .mobile-nav{display:flex; gap:6px; overflow-x:auto; padding:10px 20px 2px; scrollbar-width:none}
+  .mobile-nav::-webkit-scrollbar{display:none}
+  .mobile-nav a{display:flex; align-items:center; gap:6px; flex-shrink:0; font-size:12.5px; font-weight:600; color:#6d6d78; text-decoration:none; padding:8px 14px; border-radius:999px; cursor:pointer; background:#f0f0f4}
+  .mobile-nav a svg{width:15px; height:15px}
+  .mobile-nav a.active{background:var(--brand); color:#fff; font-weight:500}
+  .wrap{padding:22px 20px 48px}
+  body.text-wide .wrap{padding-left:20px; padding-right:20px}
+  .web-grid{grid-template-columns:repeat(2,1fr)}
+  .flow-grid,.done-grid,.report-grid{grid-template-columns:1fr}
+  .text-grid{grid-template-columns:1fr}
+  .steps .step .lbl{display:none}
+  .hero .copy{width:70%}
+  /* Small screens stack the flow pages and scroll naturally instead of
+     squeezing the desktop fixed-height panels into the viewport. */
+  body.flow-lock{overflow:visible; height:auto}
+  body.flow-lock .wrap{height:auto; overflow:visible; padding-bottom:28px}
+  body.flow-lock .flow-grid, body.flow-lock .done-grid{flex:none; min-height:0}
+  body.flow-lock .flow-grid > div, body.flow-lock .done-grid > div{max-height:none; overflow:visible}
+  body.flow-lock #app > .card{max-height:none; overflow:visible}
+  body.flow-lock .text-grid{flex:none; overflow:visible; min-height:0}
+  .text-grid > .col{max-height:none; overflow:visible}
+  .text-grid .panel-card{max-height:none; overflow:visible}
+  .text-grid .list-card{flex:none; max-height:none}
+  .text-grid .list-scroll{max-height:280px}
+  .props-card{overflow-y:visible}
+  .preview-canvas{min-height:0}
+  .preview-col{justify-content:flex-start}
+}
+@media (max-width:640px){
+  .topnav{height:60px; padding:0 16px; gap:10px}
+  .topnav .logo{font-size:21px}
+  .topnav .search{display:none}
+  .topnav .avatar{width:32px; height:32px; font-size:12px}
+  #createBtn{padding:9px 13px; font-size:13px; border-radius:12px}
+  #createBtn svg{width:15px; height:15px}
+  /* Native-style bottom tab bar replaces the desktop nav links. */
+  .mobile-nav{
+    position:fixed; left:0; right:0; bottom:0; z-index:80;
+    display:grid; grid-template-columns:repeat(4,1fr); gap:0;
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.96); border-top:1px solid var(--line);
+    backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px);
+  }
+  .mobile-nav a{
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    min-height:48px; padding:4px 2px; border-radius:12px; background:transparent;
+    font-size:10px; font-weight:700; color:#8a8a93; text-decoration:none;
+  }
+  .mobile-nav a svg{width:21px; height:21px}
+  .mobile-nav a.active{background:transparent; color:var(--brand-ink)}
+  .mobile-nav a.active svg{stroke-width:2.2}
+  .wrap{padding:16px 16px calc(120px + env(safe-area-inset-bottom))}
+  body.text-wide .wrap{padding:16px 16px calc(152px + env(safe-area-inset-bottom))}
+  .web-grid{grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+  .hero{height:130px; border-radius:20px}
+  .hero .copy{width:100%; padding:0 22px}
+  .hero .photo{width:100%; clip-path:none; opacity:.32}
+  .hero h1{font-size:24px}
+  .hero p{font-size:13px}
+  .web-chips{gap:8px; margin:16px 0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none}
+  .web-chips::-webkit-scrollbar{display:none}
+  .web-chips .chip{padding:8px 14px; font-size:12.5px}
+  .tile{min-height:142px; padding:14px; border-radius:18px; box-shadow:0 6px 16px rgba(30,30,60,.09)}
+  .web-grid .tile:last-child:nth-child(odd){grid-column:1/-1; min-height:112px}
+  .tile .ic-box{width:36px; height:36px; border-radius:12px}
+  .tile .ic-box svg{width:19px; height:19px}
+  .tile .corner{width:24px; height:24px}
+  .tile h3{font-size:15px; line-height:1.25}
+  .tile p{font-size:11px; line-height:1.4}
+  .tile .soon{top:12px; right:12px; font-size:8px; padding:4px 7px}
+  .privacy-note{font-size:11px; margin-top:18px; text-align:center}
+  .flow-head{gap:10px; margin-bottom:14px; flex-wrap:wrap}
+  .flow-head h2{font-size:19px}
+  .flow-head .sub{font-size:11.5px; line-height:1.4}
+  .steps{display:none}
+  .head-actions{margin-left:0}
+  .head-actions .btn{padding:10px 14px; font-size:12.5px}
+  .back{width:38px; height:38px; border-radius:12px}
+  .card{border-radius:18px}
+  .pad{padding:16px}
+  .pad h3{font-size:15px}
+  .drop{padding:26px 14px; border-radius:18px}
+  .drop .big{width:52px; height:52px; border-radius:16px}
+  .drop b{font-size:16px}
+  .drop p{font-size:12px}
+  .drop .btns{gap:8px; margin-top:16px}
+  .drop .btn{padding:11px 15px; font-size:13px}
+  .es-option{gap:11px; padding:12px; border-radius:16px}
+  .es-thumb{width:46px; height:58px; border-radius:11px}
+  .es-thumb svg{width:20px; height:20px}
+  .es-option .t{font-size:13px}
+  .es-option .d{font-size:11px}
+  .flow-actions{gap:10px; margin-top:16px; flex-wrap:wrap}
+  .flow-actions .primary{flex:1; justify-content:center}
+  body.flow-lock .wrap{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
+  body.flow-lock .flow-actions{
+    position:fixed; left:0; right:0; z-index:70; margin:0;
+    bottom:calc(64px + env(safe-area-inset-bottom));
+    padding:10px 16px; background:rgba(255,255,255,.97); border-top:1px solid var(--line);
+    backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px);
+  }
+  body.flow-lock .flow-actions .btn{min-height:44px}
+  .text-grid{display:flex; flex-direction:column; gap:14px}
+  .preview-col{order:1}
+  .text-grid > .col:first-child{order:2}
+  .text-grid > .col:last-child{order:3}
+  .text-grid .panel-card{border-radius:18px}
+  .text-grid .list-scroll{max-height:224px}
+  .vrow{padding:12px 14px}
+  .selbar{padding:12px 14px}
+  .map-row{gap:10px}
+  .map-row .name{font-size:12.5px}
+  .hint-desktop{display:none}
+  .hint-mobile{display:inline}
+  .pos-mini{width:36px; height:32px}
+  .pos-mini svg{width:15px; height:15px}
+  .hook-input, .text-input, .num-input{font-size:16px}
+  .prop{padding:14px 16px}
+  .seg-fill{gap:5px}
+  .seg-fill .chip{padding:9px 3px; font-size:11.5px; min-width:0}
+  .props-actions{
+    position:fixed; left:0; right:0; z-index:70; margin:0;
+    bottom:calc(64px + env(safe-area-inset-bottom));
+    padding:10px 16px; gap:10px; background:rgba(255,255,255,.97);
+    border-top:1px solid var(--line);
+    backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px);
+  }
+  .props-actions .btn{min-height:44px}
+  .props-actions .ghost{padding-left:18px; padding-right:18px}
+  .done-grid{gap:14px}
+  .preview{aspect-ratio:16/10; border-radius:16px}
+  .done-actions{flex-wrap:wrap}
+  .done-actions .btn{flex:1 1 40%; min-width:0}
+  .resrow{gap:10px; padding:13px 0; flex-wrap:wrap}
+  .resrow .n{flex:1; min-width:0}
+  .resrow .res-actions{width:calc(100% - 50px); margin-left:50px}
+  .res-actions .btn{flex:1; min-width:0; justify-content:center; padding:9px 8px; font-size:11.5px}
+  .jobrow{gap:10px; padding:14px; flex-wrap:wrap}
+  .jobrow .preview-btn{margin-left:auto; padding:8px 10px; font-size:11.5px}
+  .modal{padding:12px; align-items:end}
+  .modal-card{padding:14px; border-radius:20px 20px 14px 14px; max-height:94vh}
+  .modal-video{max-height:64vh}
+  .modal-foot{flex-wrap:wrap}
+  .jobrow{padding:14px}
+  .qrow{padding:13px 14px}
+  .progress-card{padding:20px}
+  #toast{
+    max-width:92vw; text-align:center; font-size:12.5px; padding:12px 18px;
+    bottom:calc(132px + env(safe-area-inset-bottom));
+  }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Reel Finisher</h1>
-  <p class="sub">Add the Lenskart endslate to your video in one tap. Free, no sign-up — your video is processed on your device and never uploaded anywhere.</p>
 
-  <div class="card" id="pickCard">
-    <label class="pick" id="dropZone">
-      <span class="icon">🎬</span>
-      <b>Choose videos</b>
-      <span>or drag &amp; drop videos / a folder here.<br>Best for short clips and reels.</span>
-      <input id="file" type="file" accept="video/*" multiple style="display:none">
-    </label>
-    <button class="btn ghost" id="folderBtn" type="button" style="margin-top:12px">📂 Browse a folder</button>
-    <input id="folderInput" type="file" webkitdirectory directory multiple style="display:none">
-    <div class="err" id="pickErr"></div>
+<header class="topnav">
+  <div class="logo" id="logoBtn">Rawkit</div>
+  <nav class="links" id="navLinks">
+    <a data-route="home">Home</a>
+    <a data-route="progress">Progress</a>
+    <a data-route="downloads">Downloads</a>
+    <a data-route="report">Report</a>
+  </nav>
+  <label class="search" id="searchBox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="searchInput" placeholder="Search tools" autocomplete="off">
+  </label>
+  <div class="create-wrap">
+    <button class="btn primary" id="createBtn" style="padding:11px 18px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      Create
+    </button>
+    <div class="create-menu hidden" id="createMenu"></div>
   </div>
+  <div class="avatar">R</div>
+</header>
 
-  <div class="card" id="endslateCard">
-    <div class="selbar" style="margin-bottom:0">
-      <label>Endslate</label>
-      <span class="small" id="endslateName">Lenskart · default</span>
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button class="btn" id="customEndslateBtn" type="button" style="margin-top:0">✨ Use custom…</button>
-      <button class="btn ghost hidden" id="defaultEndslateBtn" type="button" style="margin-top:0">Use Lenskart default</button>
-    </div>
-    <div class="small" style="margin-top:8px">WebM or MOV with transparency works best. Your endslate stays on this device.</div>
-    <div class="err" id="endslateErr"></div>
-    <input id="endslateFile" type="file" accept="video/*,.webm,.mov,.mp4,.m4v" style="display:none">
-  </div>
+<nav class="mobile-nav" id="mobileNav" aria-label="Main navigation"></nav>
 
-  <div class="card hidden" id="listCard">
-    <span class="badge" id="foundBadge"></span>
-    <div class="selbar">
-      <label><input type="checkbox" id="selAll" checked> Select all</label>
-      <span class="small" id="selCount"></span>
-    </div>
-    <div id="fileList"></div>
-    <div class="ov">
-      <label>Endslate starts <b class="ovLabel">1.2s</b> before the end</label>
-      <input class="ovRange" type="range" min="0" max="3" step="0.1" value="1.2">
-    </div>
-    <button class="btn primary" id="goMulti">Add endslate</button>
-    <button class="btn ghost" id="listBack">Back</button>
-  </div>
-
-  <div class="card hidden" id="readyCard">
-    <span class="badge">Endslate ready ✓</span>
-    <div class="file" id="fileName"></div>
-    <div class="small" id="fileInfo" style="margin-top:4px"></div>
-    <div class="ov">
-      <label>Endslate starts <b class="ovLabel">1.2s</b> before the end</label>
-      <input class="ovRange" type="range" min="0" max="3" step="0.1" value="1.2">
-    </div>
-    <button class="btn primary" id="goBtn" style="margin-top:16px">Add endslate</button>
-    <button class="btn ghost" id="changeBtn">Choose different videos</button>
-  </div>
-
-  <div class="card hidden" id="workCard">
-    <b id="workTitle">Working…</b>
-    <div class="bar"><i id="progBar"></i></div>
-    <div class="stage" id="stage">Starting…</div>
-    <div id="queueList"></div>
-    <div class="err" id="errBox"></div>
-  </div>
-
-  <div class="card hidden" id="doneCard">
-    <span class="badge" style="background:#10362b;color:var(--ok)">Done ✓</span>
-    <video id="preview" controls playsinline></video>
-    <div class="row">
-      <a class="btn primary" id="saveBtn" download="reel-finisher.mp4">Save video</a>
-      <button class="btn" id="shareBtn">Share</button>
-    </div>
-    <a class="btn hidden" id="saveAllBtn" download="reel-finisher.zip">⬇ Save all (.zip)</a>
-    <div id="moreResults"></div>
-    <button class="btn ghost" id="againBtn">Make another</button>
-  </div>
-
-  <p class="foot">
-    The endslate starts before the end and holds the final card.<br>
-    Long videos may be slow on phones — a desktop is faster.<br>
-    <a href="https://github.com/devrawhul/endslate-adder">Desktop app &amp; source</a>
-  </p>
-</div>
+<main class="wrap" id="app"></main>
+<div id="toast"></div>
 
 <script src="vendor/ffmpeg.js"></script>
 <script>
+'use strict';
+/* ============================================================
+   Rawkit web app — all video work happens on this device.
+   Two working tools: Add Endslate, Add Text.
+   ============================================================ */
+
+// ---------------- icons ----------------
+const ICONS = {
+  search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  plus:'<path d="M12 5v14"/><path d="M5 12h14"/>',
+  wand:'<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M3 8h4"/><path d="M17 16h4"/>',
+  image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  trend:'<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  back:'<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
+  upload:'<path d="M4 14.9A5 5 0 0 1 6.5 6a6 6 0 0 1 11.4 1.6A4.5 4.5 0 0 1 18 17H6"/><path d="M12 12v9"/><path d="m8 16 4-4 4 4"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  check:'<path d="m5 12 5 5 9-11" stroke-width="3"/>',
+  film:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 8h4"/><path d="M3 16h4"/><path d="M17 8h4"/><path d="M17 16h4"/>',
+  play:'<path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',
+  download:'<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/>',
+  share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4"/><path d="m8.6 13.5 6.8 4"/>',
+  type:'<path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M8 19h8"/>',
+  csv:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
+  arrowUR:'<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  flag:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+  shield:'<path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
+  posTop:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10" stroke-width="3"/>',
+  posMid:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10" stroke-width="3"/>',
+  posBot:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 16h10" stroke-width="3"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+};
+function ic(name, cls){
+  return '<svg class="' + (cls||'ic') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name]||'') + '</svg>';
+}
+
+// ---------------- state ----------------
 const $ = id => document.getElementById(id);
-const ENDSLATE_URL = 'endslate.webm';
-const DEFAULT_END_DUR = 4.046;  // built-in endslate video-stream duration (s)
-let overlap = 1.2;              // endslate starts this long before the end
-let ffmpeg = null, engineReady = null, defaultEndslateData = null;
-let customEndslate = null;      // {name, ext, data, dur, hasAudio} — set from the picker
-let candidates = [], selected = new Set(), results = [];
-let progressCb = null, logLines = [], collectLogs = false;
+// Text safe areas (fraction of frame height) so captions clear the
+// Instagram Reels interface.
+// Top: +10%, then +30% further down (8.8% × 1.30 = 11.44%).
+const TEXT_PAD_TOP = 0.1144;
+// Bottom: +25% twice, +30%, then +20% further up (12.5% × 1.30 × 1.20 = 19.5%).
+const TEXT_PAD_BOTTOM = 0.195;
+const S = {
+  route: 'home',
+  tab: 'foryou',
+  query: '',
+  jobs: [],
+  activeJob: null,
+  outputs: [],
+  endslate: {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null},
+  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
+  keysOpen: false,
+};
 
-function show(id){
-  ['pickCard','listCard','readyCard','workCard','doneCard'].forEach(c => $(c).classList.toggle('hidden', c !== id));
-  $('endslateCard').classList.toggle('hidden', !(id === 'pickCard' || id === 'listCard' || id === 'readyCard'));
+const TOOLS = [
+  {id:'endslate', name:'Add Endslate', desc:'Add custom endslate to any video', icon:'wand', cls:'t-end', cat:'edit', works:true},
+  {id:'text', name:'Add text', desc:'Add text on any video', icon:'type', cls:'t-text', cat:'edit', works:true},
+  {id:'clone', name:'Video clone', desc:'Clone any kind of video in one tap', icon:'image', cls:'t-clone', cat:'ai'},
+  {id:'gen', name:'Video generator', desc:'Create video ads in a single click', icon:'trend', cls:'t-gen', cat:'ai'},
+  {id:'bgm', name:'BGM adder', desc:'Add bgm in one click', icon:'music', cls:'t-bgm', cat:'edit'},
+];
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
-function stage(t){ $('stage').textContent = t; }
-function fail(msg){ $('errBox').textContent = msg; $('workTitle').textContent = 'Something went wrong'; }
 function fmt(n){ const u=['B','KB','MB','GB']; let i=0,x=n; while(x>=1024&&i<3){x/=1024;i++;} return x.toFixed(i?1:0)+' '+u[i]; }
-function clearResults(){
-  results.forEach(r => { if (r.url) URL.revokeObjectURL(r.url); });
-  results = [];
-  const all = $('saveAllBtn');
-  if (all) { all.classList.add('hidden'); all.removeAttribute('href'); all.textContent = '⬇ Save all (.zip)'; }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ---------------- router ----------------
+function go(route){ if (location.hash === '#/' + route) render(); else location.hash = '#/' + route; }
+// Open a tool fresh — or jump to its live job if one is running.
+function openTool(kind){
+  const st = S[kind];
+  if (S.activeJob && S.activeJob.kind === kind && S.activeJob.status === 'running') {
+    st.step = 2; go(kind); return;
+  }
+  if (st.step === 3 || st.step === 2) {
+    st.step = 0; st.files = []; st.sel = new Set(); st.lastJob = null;
+    if (kind === 'text') { st.positions = {}; st.selRows = new Set([0]); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0; if (st.previewUrl) { URL.revokeObjectURL(st.previewUrl); st.previewUrl = null; } }
+  }
+  go(kind);
+}
+window.addEventListener('hashchange', () => {
+  S.route = (location.hash.replace(/^#\//,'') || 'home').split('?')[0];
+  closeMenu();
+  render();
+});
+
+// Each tool carries its own accent, matching its home tile colour.
+const ACCENTS = {
+  endslate: { brand:'#5e6eac', ink:'#4c5c99', soft:'#e7ebf8', shadow:'rgba(94,110,172,.28)' },
+  text:     { brand:'#80a59e', ink:'#44726b', soft:'#e4efed', shadow:'rgba(128,165,158,.36)' },
+};
+function applyAccent(route){
+  const a = ACCENTS[route] || ACCENTS.endslate;
+  const r = document.documentElement.style;
+  r.setProperty('--brand', a.brand);
+  r.setProperty('--brand-ink', a.ink);
+  r.setProperty('--brand-soft', a.soft);
+  r.setProperty('--brand-shadow', a.shadow);
+}
+const KIND_TINT = { endslate:['#e7ebf8','#4c5c99'], text:['#e4efed','#44726b'] };
+
+function render(){
+  const route = S.route;
+  applyAccent(route);
+  document.body.classList.toggle('text-wide', route === 'text');
+  document.body.classList.toggle('flow-lock', route === 'text' || route === 'endslate');
+  document.querySelectorAll('#navLinks a, #mobileNav a').forEach(a =>
+    a.classList.toggle('active', a.dataset.route === route || (route === 'home' && a.dataset.route === 'home')));
+  const app = $('app');
+  if (route === 'home') app.innerHTML = homeView();
+  else if (route === 'endslate') app.innerHTML = flowView('endslate');
+  else if (route === 'text') app.innerHTML = flowView('text');
+  else if (route === 'progress') app.innerHTML = progressView();
+  else if (route === 'downloads') app.innerHTML = downloadsView();
+  else if (route === 'report') app.innerHTML = reportView();
+  else app.innerHTML = homeView();
+  bindView(route);
+  window.scrollTo(0,0);
 }
 
-// ---------- tiny ZIP writer (store; videos are already compressed) ----------
+// ---------------- home ----------------
+function tileHTML(t){
+  const soon = t.works ? '' : '<span class="soon">Coming soon</span>';
+  return '<button class="tile ' + t.cls + '" data-tool="' + t.id + '">' +
+    '<div class="top"><span class="ic-box">' + ic(t.icon) + '</span>' +
+    (t.works ? '<span class="corner">' + ic('arrowUR') + '</span>' : soon) + '</div>' +
+    '<h3>' + t.name + '</h3><p>' + t.desc + '</p></button>';
+}
+function homeView(){
+  const q = S.query.trim().toLowerCase();
+  let tools = TOOLS.filter(t =>
+    (S.tab === 'foryou' || (S.tab === 'ai' ? t.cat === 'ai' : t.cat === 'edit')) &&
+    (!q || (t.name + ' ' + t.desc).toLowerCase().includes(q)));
+  return '' +
+  '<section class="hero">' +
+    '<div class="copy"><h1>Hi Rahul!</h1><p>Whats’up today?</p></div>' +
+    '<div class="photo"><img src="assets/banner.jpg" alt=""></div>' +
+  '</section>' +
+  '<div class="web-chips">' +
+    ['foryou|For you','ai|AI tools','edit|Video Edit'].map(x => {
+      const [id,label] = x.split('|');
+      return '<button class="chip' + (S.tab===id?' active':'') + '" data-tab="' + id + '">' + label + '</button>';
+    }).join('') +
+  '</div>' +
+  '<div class="web-grid">' +
+    (tools.length ? tools.map(tileHTML).join('') : '<div class="empty-grid">No tools match your search.</div>') +
+  '</div>' +
+  '<div class="privacy-note">' + ic('shield') + ' Your videos never leave this device. Everything runs in your browser.</div>';
+}
+
+// ---------------- flow shell ----------------
+const FLOW = {
+  endslate: {
+    title:'Add Endslate', sub:'Add an endslate to your videos in one tap',
+    steps:['Upload','Settings','Processing','Done'],
+  },
+  text: {
+    title:'Add Text', sub:'Add text to your videos in one tap',
+    steps:['Upload','Settings','Processing','Done'],
+  },
+};
+function stepsHTML(kind){
+  const st = S[kind];
+  return '<div class="steps">' + FLOW[kind].steps.map((s,i) => {
+    const cls = i < st.step ? 'done' : i === st.step ? 'active' : '';
+    const dot = i < st.step ? ic('check') : (i+1);
+    return (i? '<span class="step-sep"></span>' : '') +
+      '<div class="step ' + cls + '"><span class="dot">' + dot + '</span><span class="lbl">' + s + '</span></div>';
+  }).join('') + '</div>';
+}
+function flowView(kind){
+  const F = FLOW[kind], st = S[kind];
+  if (st.step > 0 && !st.files.length) st.step = 0;
+  let headTitle = F.title, sub = F.sub;
+  if (st.step === 1) sub = 'Review your videos and settings';
+  if (st.step === 2) sub = 'Keep this tab open while your videos render';
+  if (st.step === 3) { headTitle = 'Your videos are ready'; sub = (st.lastJob ? st.lastJob.done : 0) + ' videos finished · saved on this device'; }
+  const body = st.step === 0 ? uploadStep(kind)
+             : st.step === 1 ? settingsStep(kind)
+             : st.step === 2 ? processingStep(kind)
+             : doneStep(kind);
+  return '' +
+  '<div class="flow-head">' +
+    '<button class="back" id="flowBack">' + ic('back') + '</button>' +
+    '<div><h2>' + headTitle + '</h2><div class="sub">' + sub + '</div></div>' +
+    stepsHTML(kind) +
+  '</div>' + body;
+}
+
+// ---- step 0: upload ----
+function dropCardHTML(kind){
+  return '<div class="card pad">' +
+    '<h3>Choose videos</h3>' +
+    '<p class="hint">Short clips and reels work best. Your videos never leave this device.</p>' +
+    '<div class="drop" id="dropZone" style="margin-top:16px">' +
+      '<div class="big">' + ic('upload') + '</div>' +
+      '<b>Drop videos here</b>' +
+      '<p>or drag &amp; drop a folder.<br>MP4, MOV, WebM and more.</p>' +
+      '<div class="btns">' +
+        '<button class="btn primary" id="browseFiles">' + ic('plus') + ' Browse files</button>' +
+        '<button class="btn secondary" id="browseFolder">' + ic('folder') + ' Browse a folder</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="hint" id="pickedInfo" style="margin-top:12px"></div>' +
+  '</div>';
+}
+function uploadStep(kind){
+  const st = S[kind];
+  let right = '';
+  if (kind === 'endslate') {
+    const defSel = st.esType === 'default', cusSel = st.esType === 'custom';
+    right = '<div class="card pad">' +
+      '<h3>Endslate</h3><p class="hint">Pick the endslate to add at the end of every video.</p>' +
+      '<div class="es-option' + (defSel?' selected':'') + '" data-es="default">' +
+        '<span class="es-thumb">' + ic('wand') + '</span>' +
+        '<span><span class="t">Default - Blue theme</span><span class="d" style="display:block">Built-in · 4.0s · with sound</span></span>' +
+        '<span class="radio"></span></div>' +
+      '<div class="es-option' + (cusSel?' selected':'') + '" data-es="custom">' +
+        '<span class="es-thumb custom">' + ic('plus') + '</span>' +
+        '<span><span class="t">Custom endslate</span><span class="d" style="display:block">' +
+          (st.custom ? esc(st.custom.name) + ' · custom' : 'WebM or MOV with transparency works best') + '</span></span>' +
+        '<span class="radio"></span></div>' +
+    '</div>';
+  } else {
+    right = '<div class="card pad">' +
+      '<h3>Text</h3><p class="hint">One hook per video, in order. Upload the CSV or paste — we only read the Hook column.</p>' +
+      '<div class="es-option' + (st.srcMode==='csv'?' selected':'') + '" data-src="csv">' +
+        '<span class="es-thumb">' + ic('csv') + '</span>' +
+        '<span><span class="t">Upload CSV</span><span class="d" style="display:block">' +
+          (st.csvName ? 'Uploaded · ' + esc(st.csvName) + ' · ' + baseHooks(st).length + ' hooks' : 'Not uploaded — No., Category, Hook. Click or drop a file here.') + '</span></span>' +
+        '<span class="radio"></span></div>' +
+      '<div class="es-option' + (st.srcMode==='paste'?' selected':'') + '" data-src="paste">' +
+        '<span class="es-thumb custom">' + ic('type') + '</span>' +
+        '<span><span class="t">Paste here</span><span class="d" style="display:block">One hook per line, or paste the whole CSV</span></span>' +
+        '<span class="radio"></span></div>' +
+      (st.srcMode==='paste'
+        ? '<textarea class="text-input" id="hookPaste" rows="4" style="margin-top:12px" placeholder="POV: You finally found frames that actually fit your face.\nPOV: Golden hour hits different through these lenses.">' + esc(st.pasteText) + '</textarea>'
+        : '') +
+      '<div class="hint" id="hookCount" style="margin-top:10px">' + hookStatusText(st) + '</div>' +
+      '<label class="field-label">Default position <span class="hint" style="font-weight:600">for videos you do not position manually</span></label>' +
+      '<div class="pos-row">' +
+        [['top','Top'],['center','Center'],['bottom','Bottom']].map(([p,lbl]) =>
+          '<button class="chip' + (st.defaultPos===p?' active':'') + '" data-defpos="' + p + '" style="flex:1">' + lbl + '</button>').join('') +
+      '</div>' +
+    '</div>';
+  }
+  return '<div class="flow-grid">' + dropCardHTML(kind) + '<div>' + right +
+    '<div class="flow-actions"><button class="btn primary" id="continueBtn">Continue ' + ic('arrowUR') + '</button></div>' +
+    '</div></div>';
+}
+// ---- step 1: settings ----
+function videoListHTML(kind){
+  const st = S[kind];
+  const rows = st.files.map((f,i) =>
+    '<div class="vrow" data-row="' + i + '">' +
+      '<span class="checkbox' + (st.sel.has(i)?' on':'') + '">' + (st.sel.has(i)?ic('check'):'') + '</span>' +
+      '<span class="thumb">' + ic('film') + '</span>' +
+      '<span class="name">' + esc(f.name) + '</span>' +
+      '<span class="size">' + fmt(f.size) + '</span></div>').join('');
+  return '<div class="card list-card">' +
+    '<div class="selbar"><label id="selAllLbl"><span class="checkbox' + (st.sel.size===st.files.length?' on':'') + '">' + (st.sel.size===st.files.length?ic('check'):'') + '</span> Select all</label>' +
+    '<span class="count">' + st.sel.size + ' of ' + st.files.length + ' selected</span></div>' +
+    '<div class="list-scroll">' + rows + '</div></div>';
+}
+function hookMapHTML(){
+  const st = S.text;
+  const rows = st.files.map((f,i) => {
+    const hook = st.hooks[i] || '';
+    return '<div class="vrow map-row' + (st.selRows.has(i)?' sel':'') + (st.previewIdx===i?' prev':'') + '" data-row="' + i + '" style="align-items:flex-start; cursor:pointer">' +
+      '<span class="thumb" style="margin-top:1px">' + ic('film') + '</span>' +
+      '<span style="min-width:0; flex:1">' +
+        '<span class="name" style="display:block">' + esc(f.name) + '</span>' +
+        '<input class="hook-input" data-hook="' + i + '" value="' + esc(hook) + '" placeholder="No text — type a hook" ' +
+          'style="margin-top:7px; width:100%; border:1.5px solid var(--line); border-radius:9px; padding:7px 10px; outline:none; background:#fff; color:var(--ink)">' +
+        '<span style="display:flex; gap:5px; margin-top:7px">' +
+          [['top','posTop'],['center','posMid'],['bottom','posBot']].map(([p,icn]) =>
+            '<button class="pos-mini' + (posFor(i)===p?' on':'') + '" data-posrow="' + i + '" data-posval="' + p + '" title="Text ' + p + '">' + ic(icn) + '</button>').join('') +
+        '</span>' +
+      '</span>' +
+      '<span class="size" style="margin-top:6px">#' + (i+1) + '</span></div>';
+  }).join('');
+  const missing = st.files.filter((f,i) => !(st.hooks[i]||'').trim()).length;
+  return '<div class="card list-card">' +
+    '<div class="selbar"><span>Videos &amp; hooks</span><span class="count">' + st.files.length + ' videos</span></div>' +
+    '<div class="list-scroll">' + rows + '</div>' +
+    '<div class="hint" style="padding:12px 20px; border-top:1px solid var(--line); flex-shrink:0">' +
+      (missing ? missing + ' video' + (missing>1?'s have':' has') + ' no text yet. ' : '') +
+      '<span class="hint-desktop">Click a row to select · Ctrl/Cmd+click to add · Shift+click for a range.</span>' +
+      '<span class="hint-mobile">Tap a row to preview. Use the position buttons under a row to move its text.</span>' +
+    '</div></div>';
+}
+function textPreviewCard(){
+  return '<div class="panel-card">' +
+    '<div class="panel-head"><span>Preview</span><span class="ratio" id="ratioLabel">9:16</span></div>' +
+    '<div class="preview-canvas" id="previewCanvas">' +
+      '<div class="preview-box" id="previewBox">' +
+        '<div class="preview-stage" id="previewStage">' +
+          '<video id="previewVid" muted loop playsinline></video>' +
+          '<div class="preview-shade" id="previewShade"></div>' +
+          '<div class="preview-text" id="previewText"></div>' +
+        '</div>' +
+        '<div class="ph hidden" id="previewPh">' + ic('film') + '<span>Select a video to preview</span></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="preview-foot" id="previewName">No video selected</div>' +
+  '</div>';
+}
+const TEXT_COLORS = ['#ffffff','#17171c','#3d74d9','#e4726b','#f2c14e'];
+function textPropsCard(){
+  const st = S.text;
+  const customText = !TEXT_COLORS.includes(st.color);
+  return '<div class="panel-card props-card">' +
+    '<div class="panel-head"><span>Properties</span>' +
+      '<button class="icon-btn" id="keysToggle" title="Keyboard shortcuts" style="margin-left:auto">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01"/><path d="M10 10h.01"/><path d="M14 10h.01"/><path d="M18 10h.01"/><path d="M7 14h10"/></svg>' +
+      '</button></div>' +
+    '<div class="prop"><label>Style</label><div class="seg seg-fill">' +
+      [['classic','Classic'],['shadow','Drop shadow'],['neon','Neon']].map(([id,lbl]) =>
+        '<button class="chip' + (st.style===id?' active':'') + '" data-style="' + id + '">' + lbl + '</button>').join('') +
+    '</div></div>' +
+    '<div class="prop"><label>Weight</label><div class="seg seg-fill">' +
+      [[400,'Regular'],[600,'Semibold'],[800,'Bold']].map(([w,lbl]) =>
+        '<button class="chip' + (st.weight===w?' active':'') + '" data-weight="' + w + '">' + lbl + '</button>').join('') +
+      '</div>' +
+      '<div class="range-line"><span>Size</span><b id="sizeLabel">' + sizeName(st.size) + '</b></div>' +
+      '<div class="size-row"><input type="range" class="slider-input" id="sizeRange" min="1" max="100" value="' + st.size + '">' +
+      '<input type="number" class="num-input" id="sizeNum" min="1" max="100" value="' + st.size + '" aria-label="Text size"></div>' +
+    '</div>' +
+    '<div class="prop"><label>Text color</label><div class="swatch-row">' +
+      TEXT_COLORS.map(c =>
+        '<button class="swatch' + (st.color===c?' sel':'') + '" data-color="' + c + '" style="background:' + c + '" title="' + c + '"></button>').join('') +
+      '<label class="swatch-pick' + (customText?' sel':'') + '" title="Custom colour"' + (customText?' style="background:' + st.color + '"':'') + '>' +
+        '<input type="color" id="customColor" value="' + st.color + '" aria-label="Custom text colour"></label>' +
+    '</div></div>' +
+    '<div class="prop"><label>Position <span class="hint" id="posHint">selected video</span></label><div class="seg seg-fill">' +
+      [['top','Top'],['center','Center'],['bottom','Bottom']].map(([p,lbl]) =>
+        '<button class="chip' + (posFor(previewIndex())===p?' active':'') + '" data-pos="' + p + '">' + lbl + '</button>').join('') +
+    '</div></div>' +
+  '</div>';
+}
+function settingsStep(kind){
+  const st = S[kind];
+  const n = kind === 'text' ? st.files.length : st.sel.size;
+  const cta = kind === 'endslate'
+    ? 'Add endslate to ' + n + (n===1?' video':' videos')
+    : 'Add text to ' + n + (n===1?' video':' videos');
+  if (kind === 'text') {
+    return '<div class="text-grid">' +
+      '<div class="col">' + hookMapHTML() + keysBarHTML() + '</div>' +
+      '<div class="col preview-col">' + textPreviewCard() + '</div>' +
+      '<div class="col">' + textPropsCard() +
+        '<div class="props-actions"><button class="btn ghost" id="settingsBack">Back</button>' +
+        '<button class="btn primary" id="runBtn"' + (n?'':' disabled') + '>' + cta + '</button></div>' +
+      '</div>' +
+    '</div>';
+  }
+  const esName = st.esType === 'custom' && st.custom ? esc(st.custom.name) : 'Default - Blue theme';
+  const esDesc = st.esType === 'custom' ? 'Custom · ends every video' : 'Built-in · 4.0s · with sound';
+  const right = '<div class="card">' +
+    '<div class="setting"><label>Endslate <button class="change" id="esChange">Change</button></label>' +
+      '<div class="es-current"><span class="es-thumb">' + ic('wand') + '</span>' +
+      '<span><span class="t">' + esName + '</span><span class="d" style="display:block">' + esDesc + '</span></span></div></div>' +
+    '<div class="setting"><label>Endslate starts <b id="ovLabel">' + st.overlap.toFixed(1) + 's</b> before the end</label>' +
+      '<input type="range" class="slider-input" id="ovRange" min="0" max="3" step="0.1" value="' + st.overlap + '"></div>' +
+    '<div class="setting"><label>Output</label>' +
+      '<div class="out-line"><span>Videos</span><b>' + st.sel.size + '</b></div>' +
+      '<div class="out-line"><span>Format</span><b>MP4</b></div></div>' +
+  '</div>';
+  return '<div class="flow-grid">' +
+    '<div>' + videoListHTML(kind) + '</div>' +
+    '<div>' + right +
+      '<div class="flow-actions"><button class="btn ghost" id="settingsBack">Back</button>' +
+      '<button class="btn primary" id="runBtn"' + (n?'':' disabled') + '>' + cta + '</button></div>' +
+    '</div></div>';
+}
+function keysBarHTML(){
+  if (!S.keysOpen) return '';
+  return '<div class="keys-bar">' +
+    '<div class="kh"><span>Keyboard</span><button id="keysClose" title="Hide">' + ic('x') + '</button></div>' +
+    '<div class="keys-row"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd><span>Move</span></div>' +
+    '<div class="keys-row"><kbd class="kbd">Space</kbd><span>Select</span></div>' +
+    '<div class="keys-row"><kbd class="kbd">Shift</kbd><kbd class="kbd">↑↓</kbd><span>Range</span></div>' +
+    '<div class="keys-row"><kbd class="kbd">Ctrl/⌘</kbd><kbd class="kbd">A</kbd><span>All</span></div>' +
+    '<div class="keys-row"><kbd class="kbd">Esc</kbd><span>Clear</span></div>' +
+  '</div>';
+}
+function sizeName(v){ return v < 34 ? 'Small' : v < 67 ? 'Medium' : 'Large'; }
+
+// ---- step 2: processing ----
+function queueRowsHTML(job){
+  return job.items.map((it,i) => {
+    const active = job.status === 'running' && i === job.current && it.status === 'rendering';
+    const st = active ? 'rendering' : it.status;
+    const label = st === 'rendering' ? 'Rendering…' : st === 'done' ? 'Done' : st === 'error' ? 'Failed' : st === 'cancelled' ? 'Cancelled' : 'Queued';
+    return '<div class="qrow"><span class="n">' + (i+1) + '. ' + esc(it.name) + '</span>' +
+      '<span class="st pill ' + st + '">' + label + '</span></div>';
+  }).join('');
+}
+function processingStep(kind){
+  const job = S[kind].lastJob;
+  const running = job && job.status === 'running';
+  return '<div class="card">' +
+    '<div class="progress-card">' +
+      '<h3>' + (kind==='endslate'?'Adding endslate…':'Adding text…') + '</h3>' +
+      '<div class="bar"><i id="progBar"></i></div>' +
+      '<div class="stage" id="stageText">' + (running ? 'Starting…' : 'Preparing…') + '</div>' +
+    '</div>' +
+    '<div id="queueList">' + (job ? queueRowsHTML(job) : '') + '</div>' +
+    '<div style="padding:18px 20px"><button class="btn secondary" id="cancelBtn">' + ic('x') + ' Cancel</button></div>' +
+  '</div>';
+}
+
+// ---- step 3: done ----
+function doneStep(kind){
+  const job = S[kind].lastJob;
+  const outs = job ? job.outputs : [];
+  if (!outs.length) {
+    return '<div class="card empty"><div class="big">' + ic('x') + '</div><b>No videos finished</b>' +
+      '<p>Something went wrong with every video in this batch.<br>Try shorter clips, or a different file.</p>' +
+      '<div style="margin-top:18px"><button class="btn primary" id="againBtn">Try again</button></div></div>';
+  }
+  const first = outs[0];
+  const more = outs.slice(1).map((o,i) =>
+    '<div class="resrow"><span class="n">' + esc(o.name) + '</span>' +
+      '<a class="btn secondary" href="' + o.url + '" download="' + esc(o.name) + '">Save · ' + fmt(o.size) + '</a></div>').join('');
+  return '<div class="done-grid">' +
+    '<div class="card pad">' +
+      '<div class="preview"><video id="doneVid" controls playsinline src="' + first.url + '"></video>' +
+        '<span class="tag">' + esc(first.name) + '</span></div>' +
+      '<div class="done-actions">' +
+        '<a class="btn primary" href="' + first.url + '" download="' + esc(first.name) + '">' + ic('download') + ' Save video · ' + fmt(first.size) + '</a>' +
+        '<button class="btn secondary" id="shareBtn">' + ic('share') + ' Share</button>' +
+      '</div>' +
+      (outs.length > 1 ? '<button class="btn secondary block" id="zipBtn" style="margin-top:10px">' + ic('download') + ' Save all as .zip (' + outs.length + ' videos)</button>' : '') +
+    '</div>' +
+    '<div class="card pad">' +
+      '<h3 style="margin-bottom:6px">More results</h3>' +
+      (more || '<p class="hint">Only one video in this batch.</p>') +
+      '<button class="btn ghost block" id="againBtn" style="margin-top:14px">' + ic('plus') + ' Make another</button>' +
+    '</div></div>';
+}
+
+// ---------------- progress / downloads / report ----------------
+function progressView(){
+  const active = S.activeJob;
+  let live = '';
+  if (active && active.status === 'running') {
+    live = '<div class="card" style="margin-bottom:20px">' +
+      '<div class="progress-card"><h3>' + (active.kind==='endslate'?'Adding endslate…':'Adding text…') + '</h3>' +
+        '<div class="bar"><i id="progBar"></i></div><div class="stage" id="stageText">Working…</div>' +
+        '<button class="btn secondary preview-btn" id="activePreviewBtn" data-job-preview="' + active.id + '" style="margin:12px 0 0"' + (active.outputs.length ? '' : ' disabled') + '>' + ic('play') + ' Preview finished clip</button></div>' +
+      '<div id="queueList">' + queueRowsHTML(active) + '</div></div>';
+  }
+  const history = S.jobs.length ? S.jobs.map(j =>
+    '<div class="jobrow"><span class="thumb" style="width:40px;height:40px;border-radius:12px;background:' + (KIND_TINT[j.kind]||KIND_TINT.endslate)[0] + ';color:' + (KIND_TINT[j.kind]||KIND_TINT.endslate)[1] + ';display:grid;place-items:center">' + ic(j.kind==='endslate'?'wand':'type') + '</span>' +
+      '<span><span class="t">' + (j.kind==='endslate'?'Add Endslate':'Add Text') + '</span>' +
+      '<div class="d">' + j.total + ' video' + (j.total>1?'s':'') + ' · ' + new Date(j.started).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + '</div></span>' +
+      '<span class="st pill ' + (j.status==='done'?'done':j.status==='running'?'rendering':'cancelled') + '">' +
+        (j.status==='done' ? j.done + ' done' : j.status==='running' ? 'Running' : j.status) + '</span>' +
+      (j.outputs.length ? '<button class="btn secondary preview-btn" data-job-preview="' + j.id + '">' + ic('play') + ' Preview</button>' : '') +
+    '</div>').join('')
+    : '<div class="empty"><div class="big">' + ic('clock') + '</div><b>No jobs yet</b><p>Your processing jobs will show up here.</p></div>';
+  return '<div class="flow-head"><div><h2>Progress</h2><div class="sub">Live queue and recent jobs from this session</div></div></div>' +
+    live + '<div class="card">' + history + '</div>';
+}
+function downloadsView(){
+  if (!S.outputs.length) {
+    return '<div class="flow-head"><div><h2>Downloads</h2><div class="sub">Videos you finish in Rawkit land here</div></div></div>' +
+      '<div class="card empty"><div class="big">' + ic('download') + '</div><b>Nothing here yet</b>' +
+      '<p>Finished videos stay available in this tab until you close it.</p>' +
+      '<div style="margin-top:18px"><button class="btn primary" data-go="endslate">Add an endslate</button></div></div>';
+  }
+  const rows = S.outputs.map((o,i) =>
+    '<div class="resrow"><span class="thumb" style="width:40px;height:32px;border-radius:9px;background:' + (KIND_TINT[o.kind]||KIND_TINT.endslate)[0] + ';color:' + (KIND_TINT[o.kind]||KIND_TINT.endslate)[1] + ';display:grid;place-items:center;flex-shrink:0">' + ic('film') + '</span>' +
+      '<span class="n">' + esc(o.name) + '</span>' +
+      '<span class="res-actions">' +
+        '<button class="btn secondary" data-preview="' + i + '">' + ic('play') + ' Preview</button>' +
+        '<a class="btn secondary" href="' + o.url + '" download="' + esc(o.name) + '">Save · ' + fmt(o.size) + '</a>' +
+      '</span></div>').join('');
+  return '<div class="flow-head"><div><h2>Downloads</h2><div class="sub">' + S.outputs.length + ' video' + (S.outputs.length>1?'s':'') + ' finished this session</div></div>' +
+    '<div class="head-actions"><button class="btn primary" id="zipAllBtn">' + ic('download') + ' Save all as .zip</button></div></div>' +
+    '<div class="card pad">' + rows + '</div>';
+}
+// ---------------- preview player ----------------
+function openPreview(o){
+  if (!o || !o.url) return;
+  closePreview();
+  const el = document.createElement('div');
+  el.className = 'modal'; el.id = 'previewModal';
+  el.innerHTML = '<div class="modal-card" role="dialog" aria-modal="true" aria-label="Video preview">' +
+    '<div class="modal-head"><span class="modal-title">' + esc(o.name) + '</span>' +
+      '<button class="icon-btn" data-close title="Close preview" aria-label="Close preview">' + ic('x') + '</button></div>' +
+    '<video class="modal-video" controls playsinline preload="metadata" src="' + esc(o.url) + '"></video>' +
+    '<div class="modal-foot"><span>' + esc(o.name) + ' · ' + fmt(o.size) + '</span>' +
+      '<a class="btn primary" href="' + esc(o.url) + '" download="' + esc(o.name) + '">' + ic('download') + ' Download</a></div>' +
+  '</div>';
+  document.body.appendChild(el);
+  const close = el.querySelector('[data-close]');
+  if (close) close.focus();
+  close.onclick = closePreview;
+  el.addEventListener('click', e => { if (e.target === el) closePreview(); });
+  const v = el.querySelector('video');
+  if (v) { v.play().catch(() => {}); }
+}
+function closePreview(){
+  const m = $('previewModal');
+  if (!m) return;
+  const v = m.querySelector('video');
+  if (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch(e){} }
+  m.remove();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+
+function reportView(){
+  return '<div class="flow-head"><div><h2>Report</h2><div class="sub">Found a bug or want a feature? Tell us.</div></div></div>' +
+    '<div class="report-grid">' +
+      '<div class="card pad">' +
+        '<h3>Send feedback</h3><p class="hint">This opens a pre-filled issue on our GitHub page.</p>' +
+        '<label class="field-label">Type</label>' +
+        '<div class="pos-row" id="reportType">' +
+          '<button class="chip active" data-rt="Bug" style="flex:1">Bug</button>' +
+          '<button class="chip" data-rt="Feature request" style="flex:1">Feature request</button>' +
+          '<button class="chip" data-rt="Feedback" style="flex:1">Feedback</button></div>' +
+        '<label class="field-label">Details</label>' +
+        '<textarea class="text-input" id="reportText" rows="5" placeholder="What happened, or what would you like to see?"></textarea>' +
+        '<div class="flow-actions"><button class="btn primary" id="reportSend">' + ic('flag') + ' Create report</button></div>' +
+      '</div>' +
+      '<div class="card pad">' +
+        '<h3>About Rawkit</h3>' +
+        '<p class="hint" style="margin-top:8px">Rawkit runs entirely in your browser. Your videos are never uploaded to a server — processing happens on your device with ffmpeg.wasm.</p>' +
+        '<div class="out-line" style="margin-top:14px"><span>Working tools</span><b>Add Endslate, Add Text</b></div>' +
+        '<div class="out-line"><span>Coming soon</span><b>Video clone, Video generator, BGM adder</b></div>' +
+        '<div class="out-line"><span>Engine</span><b>ffmpeg.wasm 0.12</b></div>' +
+      '</div></div>';
+}
+
+// ---------------- view bindings ----------------
+function bindView(route){
+  if (route === 'home') {
+    document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+    document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => {
+      const t = TOOLS.find(x => x.id === b.dataset.tool);
+      if (t.works) { openTool(t.id); }
+      else toast(t.name + ' is coming soon');
+    });
+  }
+  if (route === 'endslate' || route === 'text') bindFlow(route);
+  if (route === 'progress') {
+    updateProgressUI(S.activeJob, null);
+    document.querySelectorAll('[data-job-preview]').forEach(b => b.onclick = () => {
+      const id = b.dataset.jobPreview;
+      const j = S.jobs.find(x => String(x.id) === id);
+      const o = j && j.outputs[0];
+      if (o) openPreview({name:o.name, url:o.url, size:o.size, kind:j.kind});
+    });
+  }
+  if (route === 'downloads') {
+    const z = $('zipAllBtn');
+    if (z) z.onclick = () => zipAndDownload(S.outputs, 'rawkit-videos.zip', z);
+    document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+    document.querySelectorAll('[data-preview]').forEach(b => b.onclick = () => {
+      const o = S.outputs[+b.dataset.preview];
+      if (o) openPreview(o);
+    });
+  }
+  if (route === 'report') {
+    let rt = 'Bug';
+    document.querySelectorAll('#reportType [data-rt]').forEach(b => b.onclick = () => {
+      rt = b.dataset.rt;
+      document.querySelectorAll('#reportType [data-rt]').forEach(x => x.classList.toggle('active', x === b));
+    });
+    $('reportSend').onclick = () => {
+      const body = $('reportText').value.trim();
+      if (!body) return toast('Write a few details first');
+      const url = 'https://github.com/devrawhul/endslate-adder/issues/new?labels=' +
+        encodeURIComponent(rt === 'Bug' ? 'bug' : rt === 'Feature request' ? 'enhancement' : 'feedback') +
+        '&title=' + encodeURIComponent('[Rawkit] ' + rt) + '&body=' + encodeURIComponent(body + '\n\n— sent from Rawkit web');
+      window.open(url, '_blank');
+    };
+  }
+}
+
+function bindFlow(kind){
+  const st = S[kind];
+  $('flowBack').onclick = () => {
+    if (st.step === 0 || st.step === 2 || st.step === 3) go('home');
+    else { st.step = 0; render(); }
+  };
+  if (st.step === 0) {
+    const setFiles = files => {
+      st.files = files;
+      st.sel = new Set(files.map((_,i)=>i));
+      if (kind === 'text') {
+        st.positions = {}; st.selRows = new Set([0]); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0;
+        syncHooksToVideos(st);
+      }
+      render();
+    };
+    $('browseFiles').onclick = () => pickVideos(files => { if (files.length) setFiles(files); });
+    $('browseFolder').onclick = () => pickVideos(files => { if (files.length) setFiles(files); }, true);
+    bindDrop(files => { if (files.length) setFiles(files); });
+    $('pickedInfo').innerHTML = videoStatusHTML(st.files);
+    if (kind === 'endslate') {
+      document.querySelectorAll('[data-es]').forEach(el => el.onclick = () => {
+        if (el.dataset.es === 'default') { st.esType = 'default'; render(); }
+        else pickEndslate(custom => { if (custom) { st.custom = custom; st.esType = 'custom'; render(); } });
+      });
+    } else {
+      document.querySelectorAll('[data-src]').forEach(el => el.onclick = () => {
+        if (el.dataset.src === 'csv') {
+          pickHooksCSV((name, hooks) => {
+            if (!hooks.length) return toast('No hooks found in that file');
+            st.csvName = name; st.hookSource = hooks; st.hooks = hooks.slice(); st.srcMode = 'csv';
+            syncHooksToVideos(st); render();
+          });
+        } else { st.srcMode = 'paste'; render(); }
+      });
+      const csvEl = document.querySelector('[data-src="csv"]');
+      if (csvEl){
+        ['dragenter','dragover'].forEach(ev => csvEl.addEventListener(ev, e => { e.preventDefault(); csvEl.classList.add('drag'); }));
+        csvEl.addEventListener('dragleave', () => csvEl.classList.remove('drag'));
+        csvEl.addEventListener('drop', e => {
+          e.preventDefault();
+          csvEl.classList.remove('drag');
+          const f = e.dataTransfer.files && e.dataTransfer.files[0];
+          if (!f) return;
+          const rd = new FileReader();
+          rd.onload = () => {
+            const hooks = extractHooksCSV(String(rd.result || ''));
+            if (!hooks.length) return toast('No hooks found in that file');
+            st.csvName = f.name; st.hookSource = hooks; st.hooks = hooks.slice(); st.srcMode = 'csv';
+            syncHooksToVideos(st); render();
+            toast(hooks.length + ' hooks loaded' + (st.hookCycle ? ' · reused across ' + st.files.length + ' videos' : ''));
+          };
+          rd.readAsText(f);
+        });
+      }
+      document.querySelectorAll('[data-defpos]').forEach(b => b.onclick = () => { st.defaultPos = b.dataset.defpos; render(); });
+      const hp = $('hookPaste');
+      if (hp) hp.addEventListener('input', e => {
+        st.pasteText = e.target.value;
+        const hooks = extractHooksPaste(st.pasteText);
+        st.hookSource = hooks;
+        st.hooks = hooks.slice();
+        syncHooksToVideos(st);
+        const c = $('hookCount');
+        if (c) c.textContent = hookStatusText(st);
+      });
+    }
+    $('continueBtn').onclick = () => {
+      if (!st.files.length) return toast('Choose at least one video first');
+      if (kind === 'text' && !baseHooks(st).length) return toast('Add your text hooks first');
+      if (kind === 'text') syncHooksToVideos(st);
+      st.step = 1; render();
+    };
+  }
+  if (st.step === 1) {
+    $('settingsBack').onclick = () => { st.step = 0; render(); };
+    if (kind === 'endslate') document.querySelectorAll('[data-row]').forEach(r => r.onclick = () => {
+      const i = +r.dataset.row;
+      st.sel.has(i) ? st.sel.delete(i) : st.sel.add(i);
+      render();
+    });
+    if (kind === 'endslate') $('selAllLbl').onclick = () => {
+      st.sel = st.sel.size === st.files.length ? new Set() : new Set(st.files.map((_,i)=>i));
+      render();
+    };
+    if (kind === 'endslate') {
+      $('esChange').onclick = () => { st.step = 0; render(); };
+      $('ovRange').addEventListener('input', e => {
+        st.overlap = +e.target.value;
+        $('ovLabel').textContent = st.overlap.toFixed(1) + 's';
+      });
+    } else {
+      document.querySelectorAll('.map-row').forEach(r => r.addEventListener('click', e => {
+        if (e.target.closest('.hook-input') || e.target.closest('.pos-mini')) return;
+        selectRow(+r.dataset.row, e);
+      }));
+      document.querySelectorAll('.hook-input').forEach(inp => {
+        inp.addEventListener('focus', e => {
+          // Editing a hook always makes that row the active video, so the
+          // preview and the per-video controls target the clip being edited
+          // instead of a previously selected one.
+          selectRow(+e.target.dataset.hook, {});
+        });
+        inp.addEventListener('input', e => {
+          const i = +e.target.dataset.hook;
+          st.hooks[i] = e.target.value;
+          if (i === st.previewIdx) updateTextPreview();
+        });
+      });
+      document.querySelectorAll('[data-posrow]').forEach(b => b.addEventListener('click', () => {
+        const i = +b.dataset.posrow, val = b.dataset.posval;
+        st.positions[i] = val;
+        const changed = st.previewIdx !== i;
+        st.previewIdx = i;
+        st.focusIdx = i;
+        if (!st.selRows.has(i)) { st.selRows = new Set([i]); st.anchor = i; }
+        updateRowSelectionUI();
+        if (changed) setupPreviewVideo(); else updateTextPreview();
+        syncPosUI();
+      }));
+      document.querySelectorAll('[data-style]').forEach(b => b.onclick = () => {
+        st.style = b.dataset.style;
+        if (!st.weightTouched) st.weight = st.style === 'neon' ? 800 : 600;
+        render();
+      });
+      document.querySelectorAll('[data-weight]').forEach(b => b.onclick = () => {
+        st.weight = +b.dataset.weight; st.weightTouched = true;
+        document.querySelectorAll('[data-weight]').forEach(x => x.classList.toggle('active', x === b));
+        updateTextPreview();
+      });
+      const sizeRange = $('sizeRange'), sizeNum = $('sizeNum');
+      const setSize = v => {
+        v = Math.max(1, Math.min(100, Math.round(+v || 1)));
+        st.size = v;
+        sizeRange.value = v; sizeNum.value = v;
+        $('sizeLabel').textContent = sizeName(v);
+        updateTextPreview();
+      };
+      sizeRange.addEventListener('input', e => setSize(e.target.value));
+      sizeNum.addEventListener('input', e => { if (e.target.value !== '') setSize(e.target.value); });
+      sizeNum.addEventListener('blur', () => setSize(st.size));
+      document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => {
+        const val = b.dataset.pos;
+        const rows = st.selRows.size ? [...st.selRows] : (previewIndex() >= 0 ? [previewIndex()] : []);
+        rows.forEach(i => { if (val === 'default') delete st.positions[i]; else st.positions[i] = val; });
+        updateTextPreview(); syncPosUI();
+      });
+      const clearCustom = id => {
+        const el = $(id);
+        if (el && el.parentElement) { el.parentElement.classList.remove('sel'); el.parentElement.style.background = ''; }
+      };
+      document.querySelectorAll('[data-color]').forEach(b => b.onclick = () => {
+        st.color = b.dataset.color;
+        document.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('sel', x === b));
+        clearCustom('customColor');
+        updateTextPreview();
+      });
+      const cc = $('customColor');
+      if (cc) cc.addEventListener('input', e => {
+        st.color = e.target.value;
+        document.querySelectorAll('[data-color]').forEach(x => x.classList.remove('sel'));
+        cc.parentElement.classList.add('sel'); cc.parentElement.style.background = st.color;
+        updateTextPreview();
+      });
+      setupPreviewVideo();
+      updateTextPreview();
+      updateRowSelectionUI();
+      syncPosUI();
+      const kc = $('keysClose');
+      if (kc) kc.onclick = () => { S.keysOpen = false; render(); };
+      const kt = $('keysToggle');
+      if (kt) kt.onclick = () => { S.keysOpen = !S.keysOpen; render(); };
+    }
+    $('runBtn').onclick = () => startJob(kind);
+  }
+  if (st.step === 2) {
+    $('cancelBtn').onclick = cancelJob;
+    updateProgressUI(st.lastJob, null);
+  }
+  if (st.step === 3) {
+    const again = $('againBtn');
+    if (again) again.onclick = () => {
+      st.step = 0; st.files = []; st.sel = new Set(); st.lastJob = null;
+      if (kind === 'text') { st.positions = {}; st.selRows = new Set([0]); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0; if (st.previewUrl) { URL.revokeObjectURL(st.previewUrl); st.previewUrl = null; } }
+      render();
+    };
+    const share = $('shareBtn');
+    if (share) share.onclick = async () => {
+      const job = st.lastJob, o = job && job.outputs[0];
+      if (!o) return;
+      try {
+        const blob = await (await fetch(o.url)).blob();
+        const file = new File([blob], o.name, {type:'video/mp4'});
+        if (navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], title:'Rawkit'});
+        else if (navigator.share) await navigator.share({title:'Rawkit', text:o.name});
+        else toast('Sharing not supported here — use Save video');
+      } catch(e){}
+    };
+    const zip = $('zipBtn');
+    if (zip) zip.onclick = () => zipAndDownload(st.lastJob.outputs, 'rawkit-' + kind + '.zip', zip);
+  }
+}
+
+function posFor(i){ const st = S.text; return (st.positions && st.positions[i]) || st.defaultPos || 'center'; }
+// Keep the right-side control and the per-row controls in sync for the
+// video currently being previewed/edited.
+function syncPosUI(){
+  const st = S.text;
+  const active = posFor(previewIndex());
+  document.querySelectorAll('[data-pos]').forEach(b => b.classList.toggle('active', b.dataset.pos === active));
+  st.files.forEach((_, i) => {
+    const p = posFor(i);
+    document.querySelectorAll('[data-posrow="' + i + '"]').forEach(x => x.classList.toggle('on', x.dataset.posval === p));
+  });
+  const hint = $('posHint');
+  if (hint) hint.textContent = st.selRows.size > 1 ? st.selRows.size + ' videos selected' : 'selected video';
+}
+function updateRowSelectionUI(){
+  const st = S.text;
+  document.querySelectorAll('.map-row').forEach(r => {
+    const i = +r.dataset.row;
+    r.classList.toggle('sel', st.selRows.has(i));
+    r.classList.toggle('prev', i === st.previewIdx);
+    r.classList.toggle('focus', i === st.focusIdx);
+  });
+}
+// Universal multi-select: click = one, Ctrl/Cmd+click = toggle, Shift+click = range.
+function selectRow(i, ev){
+  const st = S.text;
+  if (ev.shiftKey && st.anchor != null){
+    const a = Math.min(st.anchor, i), b = Math.max(st.anchor, i);
+    st.selRows = new Set(Array.from({length: b - a + 1}, (_, k) => a + k));
+  } else if (ev.ctrlKey || ev.metaKey){
+    st.selRows.has(i) ? st.selRows.delete(i) : st.selRows.add(i);
+    st.anchor = i;
+    if (!st.selRows.size) st.selRows = new Set([i]);
+  } else {
+    st.selRows = new Set([i]);
+    st.anchor = i;
+  }
+  // If the active row was toggled off, preview and focus move to a row that
+  // is still selected — so properties never target a row that isn't selected.
+  const active = st.selRows.has(i) ? i : [...st.selRows][st.selRows.size - 1];
+  st.previewIdx = active;
+  st.focusIdx = active;
+  updateRowSelectionUI();
+  setupPreviewVideo(); updateTextPreview(); syncPosUI();
+}
+function previewIndex(){
+  const st = S.text;
+  if (!st.files.length) return -1;
+  if (st.previewIdx == null || st.previewIdx < 0 || st.previewIdx >= st.files.length) st.previewIdx = 0;
+  return st.previewIdx;
+}
+function setupPreviewVideo(){
+  const st = S.text;
+  const vid = $('previewVid'), stage = $('previewStage'), ph = $('previewPh');
+  if (!vid) return;
+  sizePreviewBox();
+  const idx = previewIndex();
+  const file = idx >= 0 ? st.files[idx] : null;
+  const nameEl = $('previewName');
+  if (nameEl) nameEl.textContent = file ? file.name : 'No video selected';
+  if (!file) { stage.classList.add('hidden'); ph.classList.remove('hidden'); sizePreviewBox(); return; }
+  stage.classList.remove('hidden'); ph.classList.add('hidden');
+  if (st.previewUrl) URL.revokeObjectURL(st.previewUrl);
+  st.previewUrl = URL.createObjectURL(file);
+  vid.src = st.previewUrl;
+  vid.onloadedmetadata = () => fitPreview();
+  vid.play().catch(()=>{});
+}
+// The preview frame defaults to 9:16 and adapts to the clip's own ratio, so
+// landscape videos are never letterboxed with blank bars above and below.
+function ratioText(w, h){
+  const r = w / h, near = (a,b) => Math.abs(a - b) < .02;
+  if (near(r, 9/16)) return '9:16';
+  if (near(r, 16/9)) return '16:9';
+  if (near(r, 1)) return '1:1';
+  if (near(r, 4/3)) return '4:3';
+  if (near(r, 3/4)) return '3:4';
+  if (near(r, 4/5)) return '4:5';
+  if (near(r, 5/4)) return '5:4';
+  if (near(r, 21/9)) return '21:9';
+  return w + '×' + h;
+}
+function sizePreviewBox(){
+  const box = $('previewBox'), canvas = $('previewCanvas'), vid = $('previewVid');
+  if (!box || !canvas) return;
+  const maxW = Math.max(120, canvas.clientWidth - 28);
+  // Fill the column height on desktop; leave more breathing room on phones
+  // where the page scrolls instead of fitting the viewport.
+  const maxH = window.innerWidth <= 640
+    ? Math.max(220, window.innerHeight - 340)
+    : Math.max(300, Math.min(560, window.innerHeight - 290));
+  const hasVid = vid && vid.videoWidth && vid.videoHeight;
+  const ratio = hasVid ? vid.videoWidth / vid.videoHeight : 9 / 16;
+  let w = maxW, h = Math.round(w / ratio);
+  if (h > maxH) { h = maxH; w = Math.round(h * ratio); }
+  box.style.width = w + 'px';
+  box.style.height = h + 'px';
+  const lbl = $('ratioLabel');
+  if (lbl) lbl.textContent = hasVid ? ratioText(vid.videoWidth, vid.videoHeight) : '9:16';
+}
+function fitPreview(){
+  const vid = $('previewVid'), stage = $('previewStage'), box = $('previewBox');
+  if (!vid || !stage || !box) return;
+  sizePreviewBox();
+  if (!vid.videoWidth) { updateTextPreview(); return; }
+  const s = Math.min(box.clientWidth / vid.videoWidth, box.clientHeight / vid.videoHeight);
+  stage.style.width = Math.max(1, Math.round(vid.videoWidth * s)) + 'px';
+  stage.style.height = Math.max(1, Math.round(vid.videoHeight * s)) + 'px';
+  updateTextPreview();
+}
+function updateTextPreview(){
+  const st = S.text;
+  const el = $('previewText'), stage = $('previewStage');
+  if (!el || !stage) return;
+  el.className = 'preview-text pos-' + posFor(previewIndex());
+  el.textContent = st.hooks[previewIndex()] || '';
+  const scale = 0.015 + 0.001333 * st.size;
+  el.style.fontSize = Math.max(8, Math.round(stage.clientHeight * scale)) + 'px';
+  el.style.paddingTop = Math.round(stage.clientHeight * TEXT_PAD_TOP) + 'px';
+  el.style.paddingBottom = Math.round(stage.clientHeight * TEXT_PAD_BOTTOM) + 'px';
+  const shade = $('previewShade');
+  if (shade) shade.style.display = posFor(previewIndex()) === 'bottom' ? 'block' : 'none';
+  el.style.fontWeight = st.weight || 600;
+  el.style.color = st.color;
+  el.style.textShadow = st.style === 'neon'
+    ? '0 0 10px ' + st.color + ', 0 0 22px ' + st.color
+    : st.style === 'shadow' ? '0 3px 10px rgba(0,0,0,.65)' : '0 1px 5px rgba(0,0,0,.45)';
+}
+window.addEventListener('resize', () => { if ($('previewStage')) fitPreview(); });
+
+// ---------------- file picking ----------------
+const VIDEO_RE = /\.(mp4|mov|m4v|webm|mkv|avi|3gp|3g2|qt)$/i;
+const isVideo = f => (f.type && f.type.startsWith('video/')) || VIDEO_RE.test(f.name);
+function pickVideos(cb, folder){
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  if (folder) { inp.webkitdirectory = true; inp.directory = true; inp.multiple = true; }
+  else { inp.accept = 'video/*'; inp.multiple = true; }
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.onchange = () => {
+    const files = Array.from(inp.files).filter(isVideo).sort((a,b)=>a.name.localeCompare(b.name));
+    inp.remove();
+    if (!files.length) return toast('No videos found there');
+    cb(files);
+  };
+  inp.click();
+}
+function pickEndslate(cb){
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'video/*,.webm,.mov,.mp4,.m4v';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    inp.remove();
+    if (!f) return cb(null);
+    try {
+      const ext = (f.name.match(/\.[a-z0-9]+$/i) || ['.webm'])[0].toLowerCase();
+      cb({name:f.name, ext, data:await f.arrayBuffer(), dur:0, hasAudio:false});
+    } catch(e){ toast('Could not read that file'); cb(null); }
+  };
+  inp.click();
+}
+// ---- hook parsing: CSV (quoted fields) or plain pasted lines ----
+function parseCSV(text){
+  const rows=[]; let row=[], field='', inQ=false;
+  for (let i=0;i<text.length;i++){
+    const c=text[i];
+    if (inQ){
+      if (c==='"'){ if (text[i+1]==='"'){ field+='"'; i++; } else inQ=false; }
+      else field+=c;
+    } else {
+      if (c==='"') inQ=true;
+      else if (c===','){ row.push(field); field=''; }
+      else if (c==='\n'){ row.push(field); rows.push(row); row=[]; field=''; }
+      else if (c==='\r') {}
+      else field+=c;
+    }
+  }
+  if (field.length || row.length){ row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+function extractHooksCSV(text){
+  const rows = parseCSV(text);
+  if (!rows.length) return [];
+  const head = rows[0].map(c => c.trim().toLowerCase());
+  let col = head.indexOf('hook'), start = 1;
+  if (col === -1) col = head.findIndex(c => c.includes('hook'));
+  if (col === -1){ col = rows[0].length - 1; start = 0; }
+  return rows.slice(start).map(r => (r[col] || '').trim()).filter(Boolean);
+}
+function extractHooksPaste(text){
+  const first = (text.split(/\r?\n/)[0] || '').toLowerCase();
+  if (first.includes('hook') && first.includes(',')) return extractHooksCSV(text);
+  return text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+}
+// Hooks are reused in order when there are fewer hooks than videos, so every
+// clip gets text. hookSource keeps the original list so changing the video
+// count re-cycles from the start instead of from an already expanded copy.
+function baseHooks(st){
+  const src = (st.hookSource && st.hookSource.length) ? st.hookSource : st.hooks;
+  return src.filter(h => h && h.trim());
+}
+function hookStatusText(st){
+  const A = st.files.length, B = baseHooks(st).length;
+  if (!B) return 'No hooks yet';
+  const word = B === 1 ? 'hook' : 'hooks';
+  if (!A) return B + ' ' + word + ' ready';
+  if (B < A) return B + ' ' + word + ' · repeats in order across ' + A + ' videos';
+  return B + ' ' + word + ' ready' + (B > A ? ' · first ' + A + ' used' : '');
+}
+function syncHooksToVideos(st){
+  const A = st.files.length;
+  if (!A || st.hooks.length === A) return;
+  const base = baseHooks(st);
+  if (!base.length) { st.hooks = []; st.hookCycle = 0; return; }
+  st.hookCycle = base.length < A ? base.length : 0;
+  st.hooks = Array.from({length:A}, (_,i) => base[i % base.length]);
+}
+function videoStatusHTML(files){
+  if (!files.length) return '<span class="muted">No videos chosen yet</span>';
+  const rel = files[0].webkitRelativePath || files[0].relPath || '';
+  const folder = rel ? rel.split('/')[0] : '';
+  const label = folder
+    ? 'Folder "' + esc(folder) + '" · ' + files.length + ' videos ready'
+    : files.length === 1 ? '1 video ready: ' + esc(files[0].name)
+    : files.length + ' videos ready';
+  return '<span style="color:var(--ok);display:inline-flex;align-items:center;gap:6px">' + ic('check') + label + '</span>';
+}
+function pickHooksCSV(cb){
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.csv,text/csv,text/plain';
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.onchange = () => {
+    const f = inp.files[0];
+    inp.remove();
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => cb(f.name, extractHooksCSV(String(rd.result || '')));
+    rd.onerror = () => toast('Could not read that file');
+    rd.readAsText(f);
+  };
+  inp.click();
+}
+function readDir(dir){
+  return new Promise(resolve => {
+    const reader = dir.createReader(), out = [];
+    (function next(){ reader.readEntries(es => { if (!es.length) return resolve(out); out.push(...es); next(); }, () => resolve(out)); })();
+  });
+}
+async function filesFromEntry(entry, prefix){
+  if (entry.isFile) {
+    const f = await new Promise(res => entry.file(res, () => res(null)));
+    if (f && isVideo(f)) { if (prefix) f.relPath = prefix + f.name; return [f]; }
+    return [];
+  }
+  if (entry.isDirectory) {
+    const kids = await readDir(entry);
+    return (await Promise.all(kids.map(k => filesFromEntry(k, (prefix || '') + entry.name + '/')))).flat();
+  }
+  return [];
+}
+async function collectDropped(dt){
+  const items = dt.items ? Array.from(dt.items) : [];
+  const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (entries.length) return (await Promise.all(entries.map(filesFromEntry))).flat();
+  return Array.from(dt.files || []).filter(isVideo);
+}
+function bindDrop(cb){
+  const dz = $('dropZone');
+  if (!dz) return;
+  ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+  dz.addEventListener('drop', async e => {
+    e.preventDefault(); dz.classList.remove('drag');
+    const files = (await collectDropped(e.dataTransfer)).sort((a,b)=>a.name.localeCompare(b.name));
+    if (!files.length) return toast('No videos found there');
+    cb(files);
+  });
+}
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+
+// ---------------- tiny ZIP writer ----------------
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-    t[n] = c >>> 0;
-  }
+  for (let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); t[n]=c>>>0; }
   return t;
 })();
-function crc32(buf){
-  let c = 0xFFFFFFFF;
-  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
-}
+function crc32(buf){ let c=0xFFFFFFFF; for(let i=0;i<buf.length;i++) c=CRC_TABLE[(c^buf[i])&0xFF]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
 function zipStore(entries){
-  const enc = new TextEncoder(), chunks = [], central = [];
-  const u16 = n => [n & 255, (n >>> 8) & 255];
-  const u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
-  let offset = 0;
-  for (const e of entries) {
-    const name = enc.encode(e.name), data = e.data, crc = crc32(data);
-    const local = new Uint8Array([
-      ...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0),
-      ...u32(crc), ...u32(data.length), ...u32(data.length),
-      ...u16(name.length), ...u16(0),
-    ]);
-    chunks.push(local, name, data);
-    central.push({name, crc, size: data.length, offset});
-    offset += local.length + name.length + data.length;
+  const enc=new TextEncoder(), chunks=[], central=[];
+  const u16=n=>[n&255,(n>>>8)&255], u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+  let offset=0;
+  for (const e of entries){
+    const name=enc.encode(e.name), data=e.data, crc=crc32(data);
+    const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0)]);
+    chunks.push(local,name,data);
+    central.push({name,crc,size:data.length,offset});
+    offset+=local.length+name.length+data.length;
   }
-  const start = offset;
-  for (const c of central) {
-    const rec = new Uint8Array([
-      ...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0),
-      ...u16(0), ...u16(0), ...u32(c.crc), ...u32(c.size), ...u32(c.size),
-      ...u16(c.name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0),
-      ...u32(0), ...u32(c.offset),
-    ]);
-    chunks.push(rec, c.name);
-    offset += rec.length + c.name.length;
+  const start=offset;
+  for (const c of central){
+    const rec=new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0),...u32(c.crc),...u32(c.size),...u32(c.size),...u16(c.name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(c.offset)]);
+    chunks.push(rec,c.name); offset+=rec.length+c.name.length;
   }
-  chunks.push(new Uint8Array([
-    ...u32(0x06054b50), ...u16(0), ...u16(0),
-    ...u16(central.length), ...u16(central.length),
-    ...u32(offset - start), ...u32(start), ...u16(0),
-  ]));
-  return new Blob(chunks, {type: 'application/zip'});
+  chunks.push(new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(central.length),...u16(central.length),...u32(offset-start),...u32(start),...u16(0)]));
+  return new Blob(chunks,{type:'application/zip'});
+}
+async function zipAndDownload(outputs, zipName, btn){
+  if (btn && btn.dataset.busy) return;
+  if (btn) { btn.dataset.busy='1'; btn.dataset.old = btn.innerHTML; btn.textContent='Zipping…'; }
+  try {
+    const entries=[], used=new Set();
+    for (const o of outputs){
+      let name=o.name, i=2;
+      while (used.has(name)) name=o.name.replace(/\.mp4$/,'-'+i+++'.mp4');
+      used.add(name);
+      const data=new Uint8Array(await (await fetch(o.url)).arrayBuffer());
+      entries.push({name,data});
+    }
+    const blob=zipStore(entries), url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url; a.download=zipName; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+    if (btn) btn.innerHTML = ic('download') + ' ' + zipName + ' · ' + fmt(blob.size);
+  } catch(e){ toast('Could not create the zip'); }
+  if (btn) btn.dataset.busy='';
 }
 
-// ---------- engine ----------
+// ---------------- ffmpeg engine ----------------
+let ffmpeg=null, engineReady=null, defaultEndslateData=null, progressCb=null, logLines=[], collectLogs=false;
+const DEFAULT_END_DUR = 4.046;
 async function loadEngine(){
   if (engineReady) return engineReady;
   engineReady = (async () => {
@@ -236,419 +1642,342 @@ async function loadEngine(){
   })();
   return engineReady;
 }
-
 async function getDefaultEndslate(){
-  if (!defaultEndslateData) {
-    const r = await fetch(ENDSLATE_URL);
+  if (!defaultEndslateData){
+    const r = await fetch('endslate.webm');
     if (!r.ok) throw new Error('Could not load the endslate (' + r.status + ')');
     defaultEndslateData = await r.arrayBuffer();
   }
   return defaultEndslateData;
 }
-
 function probe(log){
   const dur = log.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
-  const duration = dur ? (+dur[1]) * 3600 + (+dur[2]) * 60 + (+dur[3]) : 0;
+  const duration = dur ? (+dur[1])*3600 + (+dur[2])*60 + (+dur[3]) : 0;
   const vline = (log.match(/Stream #\d+:\d+[^\n]*Video:[^\n]*/) || [''])[0];
   const dim = vline.match(/(\d{2,5})x(\d{2,5})/);
   const fpsm = vline.match(/([\d.]+)\s*fps/);
-  return {
-    duration,
-    width: dim ? +dim[1] : 0,
-    height: dim ? +dim[2] : 0,
-    fps: fpsm ? fpsm[1] : '30',
-    hasAudio: /Stream #\d+:\d+[^\n]*Audio:/.test(log),
-  };
+  return { duration, width: dim?+dim[1]:0, height: dim?+dim[2]:0, fps: fpsm?fpsm[1]:'30',
+    hasAudio: /Stream #\d+:\d+[^\n]*Audio:/.test(log) };
 }
-
-// Last time=HH:MM:SS.xx ffmpeg printed while decoding — the video stream length.
 function decodedDuration(lines){
-  let dur = 0;
-  const re = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/g;
-  for (const line of lines) {
-    let m;
-    while ((m = re.exec(line))) dur = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
-  }
+  let dur=0; const re=/time=(\d+):(\d+):(\d+(?:\.\d+)?)/g;
+  for (const line of lines){ let m; while((m=re.exec(line))) dur=(+m[1])*3600+(+m[2])*60+(+m[3]); }
   return dur;
 }
-
-// The endslate for this render: the built-in one, or the user's custom file.
-// A custom file is decoded once to learn its video-stream duration and whether
-// it has audio; both are cached on the customEndslate object.
-async function prepareEndslate(){
-  if (!customEndslate) {
-    return {fileName: 'endslate.webm', data: await getDefaultEndslate(), dur: DEFAULT_END_DUR, webm: true, hasAudio: true};
+async function prepareEndslate(st){
+  const c = st.esType === 'custom' ? st.custom : null;
+  if (!c) return {fileName:'endslate.webm', data:await getDefaultEndslate(), dur:DEFAULT_END_DUR, webm:true, hasAudio:true};
+  if (!c.dur){
+    const tmp='custom_endslate'+c.ext;
+    await ffmpeg.writeFile(tmp, new Uint8Array(c.data.slice(0)));
+    const args=['-hide_banner'];
+    if (c.ext === '.webm') args.push('-vcodec','libvpx-vp9');
+    args.push('-i',tmp,'-map','0:v:0','-f','null','-');
+    collectLogs=true; logLines=[];
+    try { await ffmpeg.exec(args); } catch(e){}
+    collectLogs=false;
+    c.dur = decodedDuration(logLines);
+    c.hasAudio = /Stream #\d+:\d+[^\n]*Audio:/.test(logLines.join('\n'));
+    try { await ffmpeg.deleteFile(tmp); } catch(e){}
+    if (!c.dur) throw new Error('Could not read your endslate. A WebM or MOV with transparency works best.');
   }
-  if (!customEndslate.dur) {
-    stage('Reading your endslate…');
-    const tmp = 'custom_endslate' + customEndslate.ext;
-    await ffmpeg.writeFile(tmp, new Uint8Array(customEndslate.data.slice(0)));
-    const args = ['-hide_banner'];
-    if (customEndslate.ext === '.webm') args.push('-vcodec', 'libvpx-vp9');
-    args.push('-i', tmp, '-map', '0:v:0', '-f', 'null', '-');
-    collectLogs = true; logLines = [];
-    try { await ffmpeg.exec(args); } catch (e) {}
-    collectLogs = false;
-    customEndslate.dur = decodedDuration(logLines);
-    customEndslate.hasAudio = /Stream #\d+:\d+[^\n]*Audio:/.test(logLines.join('\n'));
-    try { await ffmpeg.deleteFile(tmp); } catch (e) {}
-    if (!customEndslate.dur) {
-      throw new Error('Could not read your endslate. A WebM or MOV with transparency works best.');
-    }
-  }
-  return {
-    fileName: 'custom_endslate' + customEndslate.ext,
-    data: customEndslate.data,
-    dur: customEndslate.dur,
-    webm: customEndslate.ext === '.webm',
-    hasAudio: customEndslate.hasAudio,
-  };
+  return {fileName:'custom_endslate'+c.ext, data:c.data, dur:c.dur, webm:c.ext==='.webm', hasAudio:c.hasAudio};
+}
+async function probeInput(inName){
+  collectLogs=true; logLines=[];
+  try { await ffmpeg.exec(['-hide_banner','-i',inName]); } catch(e){}
+  collectLogs=false;
+  return probe(logLines.join('\n'));
 }
 
-// Render one file -> mp4 Blob. Throws on failure.
-async function renderOne(file){
+// ---- Add Endslate render ----
+async function renderEndslateOne(file, st){
   await loadEngine();
-  const es = await prepareEndslate();
-  // fresh copy per render: the worker detaches the buffer it receives
+  const es = await prepareEndslate(st);
   await ffmpeg.writeFile(es.fileName, new Uint8Array(es.data.slice(0)));
-  const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.mp4'])[0].toLowerCase();
-  const inName = 'input' + ext;
+  const ext=(file.name.match(/\.[a-z0-9]+$/i)||['.mp4'])[0].toLowerCase();
+  const inName='input'+ext;
   await ffmpeg.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
-
-  collectLogs = true; logLines = [];
-  try { await ffmpeg.exec(['-hide_banner', '-i', inName]); } catch (e) {}
-  collectLogs = false;
-  const info = probe(logLines.join('\n'));
-  if (!info.duration || !info.width || !info.height) {
+  const info = await probeInput(inName);
+  if (!info.duration || !info.width || !info.height)
     throw new Error('Could not read this video. Try a different clip (MP4 or MOV works best).');
-  }
-
-  const rd = info.duration;
-  const start = Math.max(0, rd - overlap);
-  const outDur = start + es.dur;
-  const delayMs = Math.round(start * 1000);
-  const w = info.width, h = info.height;
-  const scaleOv = `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1,fps=${info.fps}`;
+  const rd=info.duration, start=Math.max(0, rd - st.overlap), outDur=start + es.dur;
+  const delayMs=Math.round(start*1000), w=info.width, h=info.height;
+  const scaleOv=`scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},setsar=1,fps=${info.fps}`;
   const a0 = info.hasAudio
     ? `[0:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS[a0]`
     : `anullsrc=r=48000:cl=stereo,atrim=duration=${rd.toFixed(3)},asetpts=PTS-STARTPTS[a0]`;
-  // A custom endslate may have no audio — then the video's own audio is the output.
   const esAudio = es.hasAudio
-    ? `;[1:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay=${delayMs}:all=1[ea];` +
-      `[a0][ea]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[aout]`
+    ? `;[1:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,adelay=${delayMs}:all=1[ea];[a0][ea]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[aout]`
     : '';
-  const graph =
-    `[0:v]setsar=1,format=yuv420p,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${es.dur}[base];` +
+  const graph = `[0:v]setsar=1,format=yuv420p,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${es.dur}[base];` +
     `[1:v]format=rgba,${scaleOv},setpts=PTS+${start.toFixed(3)}/TB[ov];` +
-    `[base][ov]overlay=0:0:eof_action=pass:shortest=0,format=yuv420p[vout];` +
-    `${a0}${esAudio}`;
-
-  const code = await ffmpeg.exec([
-    '-hide_banner', '-y',
-    '-i', inName,
-    ...(es.webm ? ['-vcodec', 'libvpx-vp9'] : []),
-    '-i', es.fileName,
-    '-filter_complex', graph,
-    '-map', '[vout]', '-map', es.hasAudio ? '[aout]' : '[a0]',
-    '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23',
-    '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
-    '-t', outDur.toFixed(3),
-    '-movflags', '+faststart',
-    'out.mp4',
-  ]);
+    `[base][ov]overlay=0:0:eof_action=pass:shortest=0,format=yuv420p[vout];${a0}${esAudio}`;
+  const code = await ffmpeg.exec(['-hide_banner','-y','-i',inName,
+    ...(es.webm?['-vcodec','libvpx-vp9']:[]), '-i', es.fileName,
+    '-filter_complex', graph, '-map','[vout]','-map', es.hasAudio?'[aout]':'[a0]',
+    '-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p',
+    '-c:a','aac','-b:a','160k','-ar','48000','-ac','2','-t',outDur.toFixed(3),
+    '-movflags','+faststart','out.mp4']);
   if (code !== 0) throw new Error('The render failed. The clip may be too long for this device — try a shorter one.');
-
   const data = await ffmpeg.readFile('out.mp4');
-  const blob = new Blob([data], {type: 'video/mp4'});
-  try { await ffmpeg.deleteFile(inName); } catch (e) {}
-  try { await ffmpeg.deleteFile('out.mp4'); } catch (e) {}
-  return blob;
+  try{await ffmpeg.deleteFile(inName);}catch(e){}
+  try{await ffmpeg.deleteFile('out.mp4');}catch(e){}
+  return new Blob([data], {type:'video/mp4'});
 }
 
-// ---------- picking ----------
-const VIDEO_RE = /\.(mp4|mov|m4v|webm|mkv|avi|3gp|3g2|qt)$/i;
-const isVideo = f => (f.type && f.type.startsWith('video/')) || VIDEO_RE.test(f.name);
-
-function useFile(f){
-  candidates = [f];
-  selected = new Set([0]);
-  $('pickErr').textContent = '';
-  $('fileName').textContent = f.name;
-  $('fileInfo').textContent = fmt(f.size) +
-    (f.size > 400 * 1024 * 1024 ? ' · large file — may be slow on a phone' : '') +
-    ' · the endslate will be added to the last part of the video';
-  show('readyCard');
-}
-
-function renderList(){
-  $('foundBadge').textContent = candidates.length + ' videos found';
-  const list = $('fileList');
-  list.innerHTML = '';
-  candidates.forEach((f, i) => {
-    const row = document.createElement('label');
-    row.className = 'vrow';
-    row.innerHTML = '<input type="checkbox"' + (selected.has(i) ? ' checked' : '') + '>' +
-      '<span class="n"></span><span class="s">' + fmt(f.size) + '</span>';
-    row.querySelector('.n').textContent = f.name;
-    row.querySelector('input').addEventListener('change', e => {
-      if (e.target.checked) selected.add(i); else selected.delete(i);
-      updateSel();
-    });
-    list.appendChild(row);
-  });
-  updateSel();
-}
-function updateSel(){
-  const n = selected.size, total = candidates.length;
-  $('selAll').checked = n === total;
-  $('selAll').indeterminate = n > 0 && n < total;
-  $('selCount').textContent = n + ' of ' + total + ' selected';
-  $('goMulti').textContent = n === 1 ? 'Add endslate to 1 video' : 'Add endslate to ' + n + ' videos';
-}
-$('selAll').addEventListener('change', e => {
-  selected = e.target.checked ? new Set(candidates.map((_, i) => i)) : new Set();
-  renderList();
-});
-
-// Recursive folder read for dropped folders (Chrome/Edge/Safari 11.1+).
-function readDir(dir){
-  return new Promise(resolve => {
-    const reader = dir.createReader(), out = [];
-    (function next(){
-      reader.readEntries(entries => {
-        if (!entries.length) return resolve(out);
-        out.push(...entries); next();
-      }, () => resolve(out));
-    })();
-  });
-}
-async function filesFromEntry(entry){
-  if (entry.isFile) {
-    const f = await new Promise(res => entry.file(res, () => res(null)));
-    return f && isVideo(f) ? [f] : [];
+// ---- Add Text render (canvas overlay -> PNG -> ffmpeg overlay) ----
+function wrapLines(ctx, text, maxW){
+  const lines=[];
+  for (const para of String(text).split('\n')){
+    const words=para.split(/\s+/).filter(Boolean);
+    if (!words.length) { lines.push(''); continue; }
+    let line='';
+    for (const word of words){
+      const t = line ? line+' '+word : word;
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line=word; }
+      else line=t;
+    }
+    if (line) lines.push(line);
   }
-  if (entry.isDirectory) {
-    const kids = await readDir(entry);
-    const nested = await Promise.all(kids.map(filesFromEntry));
-    return nested.flat();
-  }
-  return [];
+  return lines;
 }
-async function collectDropped(dt){
-  const items = dt.items ? Array.from(dt.items) : [];
-  const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-  if (entries.length) {
-    const nested = await Promise.all(entries.map(filesFromEntry));
-    return nested.flat();
+function drawStyledLine(ctx, line, cx, y, px, o){
+  ctx.textBaseline='top'; ctx.textAlign='center'; ctx.lineJoin='round';
+  if (o.style === 'neon'){
+    ctx.fillStyle=o.color; ctx.shadowColor=o.color; ctx.shadowBlur=px*0.4;
+    for (let i=0;i<3;i++) ctx.fillText(line, cx, y);
+    ctx.shadowBlur=px*0.12; ctx.fillStyle='#ffffff';
+    ctx.globalAlpha=.85; ctx.fillText(line, cx, y); ctx.globalAlpha=1;
+    ctx.shadowBlur=0;
+  } else if (o.style === 'shadow'){
+    ctx.shadowColor='rgba(0,0,0,.65)'; ctx.shadowBlur=px*0.14; ctx.shadowOffsetY=px*0.05;
+    ctx.fillStyle=o.color; ctx.fillText(line, cx, y);
+    ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
+  } else {
+    ctx.shadowColor='rgba(0,0,0,.45)'; ctx.shadowBlur=px*0.09; ctx.shadowOffsetY=px*0.02;
+    ctx.fillStyle=o.color; ctx.fillText(line, cx, y);
+    ctx.shadowColor='transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
   }
-  return Array.from(dt.files || []).filter(isVideo);
+}
+async function makeTextPNG(w, h, o){
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const ctx=c.getContext('2d');
+  const px=Math.max(8, Math.round(h*(0.015 + 0.001333*o.size)));
+  const weight=o.weight || (o.style==='neon'?800:600);
+  try { await document.fonts.load(weight+' '+px+'px Inter'); } catch(e){}
+  ctx.font=weight+' '+px+'px Inter, sans-serif';
+  const lines=wrapLines(ctx, o.text, w*0.86), lineH=px*1.25;
+  const blockH=lines.length*lineH;
+  let y = o.pos==='top' ? h*TEXT_PAD_TOP : o.pos==='center' ? (h-blockH)/2 : h - h*TEXT_PAD_BOTTOM - blockH;
+  if (o.pos === 'bottom') {
+    // Subtle dark grade so light captions stay readable over bright footage.
+    const g = ctx.createLinearGradient(0, h*0.55, 0, h);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,.42)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, h*0.55, w, h*0.45);
+  }
+  for (const line of lines){ drawStyledLine(ctx, line, w/2, y, px, o); y+=lineH; }
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+async function renderTextOne(file, st, text, pos){
+  st = Object.assign({}, st, {pos: pos || st.pos});
+  await loadEngine();
+  const ext=(file.name.match(/\.[a-z0-9]+$/i)||['.mp4'])[0].toLowerCase();
+  const inName='input'+ext;
+  await ffmpeg.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
+  const info = await probeInput(inName);
+  if (!info.duration || !info.width || !info.height)
+    throw new Error('Could not read this video. Try a different clip (MP4 or MOV works best).');
+  const png = await makeTextPNG(info.width, info.height, Object.assign({}, st, {text}));
+  await ffmpeg.writeFile('text.png', png);
+  const args=['-hide_banner','-y','-i',inName,'-i','text.png',
+    '-filter_complex','[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]','-map','[v]'];
+  if (info.hasAudio) args.push('-map','0:a','-c:a','aac','-b:a','160k','-ar','48000','-ac','2');
+  args.push('-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p',
+    '-movflags','+faststart','-t', info.duration.toFixed(3), 'out.mp4');
+  const code = await ffmpeg.exec(args);
+  if (code !== 0) throw new Error('The render failed. The clip may be too long for this device — try a shorter one.');
+  const data = await ffmpeg.readFile('out.mp4');
+  try{await ffmpeg.deleteFile(inName);}catch(e){}
+  try{await ffmpeg.deleteFile('text.png');}catch(e){}
+  try{await ffmpeg.deleteFile('out.mp4');}catch(e){}
+  return new Blob([data], {type:'video/mp4'});
 }
 
-function handlePicked(files){
-  $('pickErr').textContent = '';
-  if (!files.length) {
-    $('pickErr').textContent = 'No videos found there. Drop a video file, or a folder that contains videos.';
-    return;
+// ---------------- job runner ----------------
+function updateProgressUI(job, pct){
+  if (!job) return;
+  const bar=$('progBar');
+  if (bar && pct != null) bar.style.width=Math.round(pct*100)+'%';
+  const stage=$('stageText');
+  if (stage && job.status==='running'){
+    const i=job.current||0;
+    stage.textContent = pct != null
+      ? 'Video ' + (i+1) + ' of ' + job.total + ' · Rendering… ' + Math.round(pct*100) + '%'
+      : 'Video ' + (i+1) + ' of ' + job.total + ' · Preparing…';
   }
-  files.sort((a, b) => a.name.localeCompare(b.name));
-  if (files.length === 1) return useFile(files[0]);
-  candidates = files;
-  selected = new Set(files.map((_, i) => i));
-  renderList();
-  show('listCard');
+  const q=$('queueList');
+  if (q) q.innerHTML = queueRowsHTML(job);
+  const pv=$('activePreviewBtn');
+  if (pv) pv.disabled = !(job && job.outputs.length);
 }
-
-['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => {
-  if (!$('pickCard').classList.contains('hidden')) {
-    e.preventDefault();
-    $('dropZone').classList.add('drag');
-  }
-}));
-document.addEventListener('dragleave', e => {
-  if (!e.relatedTarget || e.relatedTarget === document.documentElement) $('dropZone').classList.remove('drag');
-});
-document.addEventListener('drop', async e => {
-  if ($('pickCard').classList.contains('hidden')) return;
-  e.preventDefault();
-  $('dropZone').classList.remove('drag');
-  handlePicked(await collectDropped(e.dataTransfer));
-});
-window.addEventListener('dragover', e => e.preventDefault());
-window.addEventListener('drop', e => e.preventDefault());
-
-$('file').addEventListener('change', e => {
-  handlePicked(Array.from(e.target.files));
-  e.target.value = '';
-});
-$('folderBtn').addEventListener('click', () => $('folderInput').click());
-$('folderInput').addEventListener('change', e => {
-  handlePicked(Array.from(e.target.files).filter(isVideo));
-  e.target.value = '';
-});
-$('customEndslateBtn').addEventListener('click', () => $('endslateFile').click());
-$('endslateFile').addEventListener('change', async e => {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  $('endslateErr').textContent = '';
-  try {
-    const ext = (f.name.match(/\.[a-z0-9]+$/i) || ['.webm'])[0].toLowerCase();
-    customEndslate = {name: f.name, ext, data: await f.arrayBuffer(), dur: 0, hasAudio: false};
-    $('endslateName').textContent = f.name + ' · custom';
-    $('customEndslateBtn').textContent = '✨ Change custom…';
-    $('defaultEndslateBtn').classList.remove('hidden');
-  } catch (err) {
-    $('endslateErr').textContent = 'Could not read that file. Try another one.';
-  }
-});
-$('defaultEndslateBtn').addEventListener('click', () => {
-  customEndslate = null;
-  $('endslateErr').textContent = '';
-  $('endslateName').textContent = 'Lenskart · default';
-  $('customEndslateBtn').textContent = '✨ Use custom…';
-  $('defaultEndslateBtn').classList.add('hidden');
-});
-$('listBack').addEventListener('click', () => show('pickCard'));
-$('changeBtn').addEventListener('click', () => show('pickCard'));
-$('againBtn').addEventListener('click', () => { clearResults(); $('preview').removeAttribute('src'); show('pickCard'); });
-
-document.querySelectorAll('.ovRange').forEach(r => r.addEventListener('input', e => {
-  overlap = +e.target.value;
-  document.querySelectorAll('.ovRange').forEach(x => { x.value = overlap; });
-  document.querySelectorAll('.ovLabel').forEach(x => { x.textContent = overlap.toFixed(1) + 's'; });
-}));
-
-// ---------- batch processing ----------
-function renderQueue(active){
-  $('queueList').innerHTML = results.map((r, i) => {
-    const st = i === active ? 'rendering' : r.status;
-    const label = st === 'rendering' ? 'rendering…' : st;
-    return '<div class="qrow"><span class="n"></span><span class="st st-' + st + '">' + label + '</span></div>';
-  }).join('');
-  Array.from($('queueList').children).forEach((row, i) => {
-    row.querySelector('.n').textContent = (i + 1) + '. ' + results[i].name;
-  });
+function cancelJob(){
+  const j=S.activeJob;
+  if (!j) return;
+  j.cancel=true;
+  try { if (ffmpeg) ffmpeg.terminate(); } catch(e){}
+  ffmpeg=null; engineReady=null; progressCb=null;
 }
-function showDone(){
-  const ok = results.filter(r => r.status === 'done');
-  const first = ok[0];
-  if (!first) {
-    show('workCard');
-    fail('No videos could be finished. See the errors above.');
-    return;
+async function startJob(kind){
+  if (S.activeJob && S.activeJob.status==='running'){
+    toast('A job is already running — see Progress');
+    go('progress'); return;
   }
-  $('preview').src = first.url;
-  $('saveBtn').href = first.url;
-  $('saveBtn').download = first.name.replace(/\.[^.]+$/, '') + '-endslate.mp4';
-  $('saveBtn').textContent = 'Save video · ' + fmt(first.size);
-  $('saveAllBtn').classList.toggle('hidden', ok.length < 2);
-  const more = $('moreResults');
-  more.innerHTML = '';
-  if (results.length > 1) {
-    results.forEach(r => {
-      if (r === first) return;
-      const row = document.createElement('div');
-      row.className = 'resrow';
-      if (r.status === 'done') {
-        row.innerHTML = '<span class="n"></span><a class="btn primary">Save</a>';
-        row.querySelector('.n').textContent = r.name;
-        const a = row.querySelector('a');
-        a.href = r.url;
-        a.download = r.name.replace(/\.[^.]+$/, '') + '-endslate.mp4';
-        a.textContent = 'Save · ' + fmt(r.size);
-      } else {
-        row.innerHTML = '<span class="n"></span><span class="st st-error">failed</span>';
-        row.querySelector('.n').textContent = r.name;
-        row.title = r.error || '';
-      }
-      more.appendChild(row);
-    });
+  const st=S[kind];
+  const pairs = kind === 'text'
+    ? st.files.map((f,i)=>({f,i}))
+    : st.files.map((f,i)=>({f,i})).filter(x=>st.sel.has(x.i));
+  if (!pairs.length) return toast('Select at least one video');
+  if (kind==='text'){
+    const missing=pairs.filter(x=>!(st.hooks[x.i]||'').trim());
+    if (missing.length) return toast(missing.length + ' video' + (missing.length>1?'s have':' has') + ' no text — add a hook for every video');
   }
-  show('doneCard');
-}
-async function runQueue(files){
-  clearResults();
-  results = files.map(f => ({name: f.name, status: 'queued'}));
-  show('workCard');
-  $('errBox').textContent = '';
-  $('workTitle').textContent = 'Working…';
-  for (let i = 0; i < files.length; i++) {
-    const f = files[i];
-    results[i].status = 'rendering';
-    renderQueue(i);
-    progressCb = p => {
-      const pct = Math.round(p * 100);
-      $('progBar').style.width = pct + '%';
-      stage('Video ' + (i + 1) + ' of ' + files.length + ' · Rendering… ' + pct + '%');
-    };
-    stage('Video ' + (i + 1) + ' of ' + files.length + ' · Preparing…');
-    $('progBar').style.width = '0%';
+  const files=pairs.map(x=>x.f);
+  const job={id:Date.now(), kind, status:'running', items:files.map(f=>({name:f.name,status:'queued'})),
+    done:0, total:files.length, started:Date.now(), outputs:[], cancel:false, current:0};
+  S.jobs.unshift(job); S.activeJob=job; st.lastJob=job;
+  st.step=2; render();
+  for (let i=0;i<files.length;i++){
+    if (job.cancel) break;
+    job.current=i; job.items[i].status='rendering';
+    updateProgressUI(job, 0);
+    progressCb = p => updateProgressUI(job, p);
     try {
-      const blob = await renderOne(f);
-      results[i].status = 'done';
-      results[i].url = URL.createObjectURL(blob);
-      results[i].size = blob.size;
-    } catch (e) {
-      results[i].status = 'error';
-      results[i].error = e && e.message ? e.message : String(e);
+      const blob = kind==='endslate' ? await renderEndslateOne(files[i], st) : await renderTextOne(files[i], st, st.hooks[pairs[i].i], posFor(pairs[i].i));
+      if (job.cancel) break;
+      const url=URL.createObjectURL(blob);
+      const base=files[i].name.replace(/\.[^.]+$/,'');
+      const name=base+(kind==='endslate'?'-endslate':'-text')+'.mp4';
+      job.items[i].status='done';
+      job.outputs.push({name,url,size:blob.size});
+      S.outputs.unshift({name,url,size:blob.size,kind,ts:Date.now()});
+      job.done++;
+    } catch(e){
+      if (job.cancel) break;
+      job.items[i].status='error';
+      job.items[i].error=e && e.message ? e.message : String(e);
     }
-    renderQueue(-1);
+    updateProgressUI(job, null);
   }
-  progressCb = null;
-  $('progBar').style.width = '100%';
-  showDone();
+  progressCb=null;
+  if (job.cancel){
+    job.status='cancelled';
+    job.items.forEach(it => { if (it.status==='queued'||it.status==='rendering') it.status='cancelled'; });
+    st.step=1; toast('Job cancelled');
+  } else {
+    job.status='done';
+    st.step=3;
+  }
+  S.activeJob=null;
+  render();
 }
-$('goBtn').addEventListener('click', () => runQueue([candidates[0]]));
-$('goMulti').addEventListener('click', () => {
-  const files = candidates.filter((_, i) => selected.has(i));
-  if (!files.length) { alert('Select at least one video.'); return; }
-  runQueue(files);
+
+// ---------------- chrome ----------------
+// Mobile bottom navigation (icons come from the same set as the rest of the UI).
+const MOBILE_NAV = [
+  ['home', 'home', 'Home'],
+  ['progress', 'clock', 'Progress'],
+  ['downloads', 'download', 'Downloads'],
+  ['report', 'flag', 'Report'],
+];
+$('mobileNav').innerHTML = MOBILE_NAV.map(([route, icon, label]) =>
+  '<a data-route="' + route + '">' + ic(icon) + '<span>' + label + '</span></a>').join('');
+$('logoBtn').onclick = () => go('home');
+document.querySelectorAll('#navLinks a, #mobileNav a').forEach(a => a.onclick = () => go(a.dataset.route));
+$('searchInput').addEventListener('input', e => {
+  S.query=e.target.value;
+  if (S.route !== 'home') { S.route='home'; location.hash='#/home'; }
+  else render();
 });
-$('saveAllBtn').addEventListener('click', async e => {
-  const btn = e.currentTarget;
-  if (btn.getAttribute('href')) return;  // already built — let the download run
-  e.preventDefault();
-  if (btn.dataset.busy) return;
-  btn.dataset.busy = '1';
-  btn.textContent = 'Zipping…';
-  try {
-    const entries = [], used = new Set();
-    for (const r of results) {
-      if (r.status !== 'done') continue;
-      const base = r.name.replace(/\.[^.]+$/, '') + '-endslate.mp4';
-      let name = base, i = 2;
-      while (used.has(name)) name = base.replace(/\.mp4$/, '-' + i++ + '.mp4');
-      used.add(name);
-      const blob = await (await fetch(r.url)).blob();
-      const data = new Uint8Array(await blob.arrayBuffer());
-      entries.push({name, data});
+function closeMenu(){ $('createMenu').classList.add('hidden'); }
+$('createBtn').onclick = e => {
+  e.stopPropagation();
+  const m=$('createMenu');
+  m.innerHTML = TOOLS.map(t =>
+    '<button data-ct="' + t.id + '">' + ic(t.icon) + t.name + (t.works?'':'<small>Soon</small>') + '</button>').join('');
+  m.classList.toggle('hidden');
+  m.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => {
+    const t=TOOLS.find(x=>x.id===b.dataset.ct);
+    closeMenu();
+    if (t.works) openTool(t.id); else toast(t.name + ' is coming soon');
+  });
+};
+document.addEventListener('click', e => { if (!e.target.closest('.create-wrap')) closeMenu(); });
+
+// ---- keyboard navigation for the Add Text video list ----
+function scrollFocusIntoView(){
+  const el = document.querySelector('.map-row[data-row="' + S.text.focusIdx + '"]');
+  if (el) el.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('keydown', e => {
+  if (S.route !== 'text' || S.text.step !== 1) return;
+  const st = S.text;
+  if (!st.files.length) return;
+  const t = e.target;
+  const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+  if (e.key === 'Escape'){
+    if (typing) { t.blur(); return; }
+    st.selRows = new Set([st.previewIdx]);
+    st.anchor = st.previewIdx;
+    st.focusIdx = st.previewIdx;
+    updateRowSelectionUI(); syncPosUI();
+    return;
+  }
+  if (typing) return;
+  const k = e.key;
+  if (k === 'ArrowDown' || k === 'ArrowUp'){
+    e.preventDefault();
+    const d = k === 'ArrowDown' ? 1 : -1;
+    const cur = st.focusIdx == null ? 0 : st.focusIdx;
+    const next = Math.max(0, Math.min(st.files.length - 1, cur + d));
+    if (e.shiftKey){
+      if (st.anchor == null) st.anchor = cur;
+      const a = Math.min(st.anchor, next), b = Math.max(st.anchor, next);
+      st.selRows = new Set(Array.from({length: b - a + 1}, (_, i) => a + i));
+    } else {
+      // Plain arrow navigation moves the selection with the preview, so
+      // per-video properties always target the video on screen.
+      st.selRows = new Set([next]);
+      st.anchor = next;
     }
-    const blob = zipStore(entries);
-    btn.href = URL.createObjectURL(blob);
-    btn.textContent = '⬇ Save all as .zip (' + entries.length + ' videos · ' + fmt(blob.size) + ')';
-    btn.dataset.busy = '';
-    btn.click();  // href is set now, so this starts the download
-  } catch (err) {
-    btn.dataset.busy = '';
-    btn.textContent = '⬇ Save all (.zip)';
-    alert('Could not create the zip: ' + (err && err.message ? err.message : err));
+    st.focusIdx = next;
+    st.previewIdx = next;
+    updateRowSelectionUI(); setupPreviewVideo(); updateTextPreview(); syncPosUI();
+    scrollFocusIntoView();
+  } else if (k === ' ' || k === 'Spacebar'){
+    e.preventDefault();
+    const i = st.focusIdx == null ? 0 : st.focusIdx;
+    st.selRows.has(i) ? st.selRows.delete(i) : st.selRows.add(i);
+    st.anchor = i;
+    if (!st.selRows.size) st.selRows = new Set([i]);
+    // Never leave the preview on a deselected row while others are selected.
+    const active = st.selRows.has(i) ? i : [...st.selRows][st.selRows.size - 1];
+    st.previewIdx = active;
+    st.focusIdx = active;
+    updateRowSelectionUI(); setupPreviewVideo(); updateTextPreview(); syncPosUI();
+  } else if ((e.ctrlKey || e.metaKey) && (k === 'a' || k === 'A')){
+    e.preventDefault();
+    st.selRows = new Set(st.files.map((_, i) => i));
+    updateRowSelectionUI(); syncPosUI();
   }
 });
-$('shareBtn').addEventListener('click', async () => {
-  try {
-    const url = $('saveBtn').href;
-    const blob = await (await fetch(url)).blob();
-    const file = new File([blob], $('saveBtn').download || 'reel-finisher.mp4', {type: 'video/mp4'});
-    if (navigator.canShare && navigator.canShare({files: [file]})) {
-      await navigator.share({files: [file], title: 'Reel Finisher'});
-    } else if (navigator.share) {
-      await navigator.share({title: 'Reel Finisher', url});
-    } else {
-      alert('Sharing is not supported here — use "Save video" instead.');
-    }
-  } catch (e) { /* user cancelled */ }
-});
+
+// init
+S.route = (location.hash.replace(/^#\//,'') || 'home').split('?')[0];
+render();
 </script>
 </body>
 </html>
