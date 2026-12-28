@@ -1068,7 +1068,10 @@ function doneStep(kind){
   const first = outs[0];
   const more = outs.slice(1).map((o,i) =>
     '<div class="resrow"><span class="n">' + esc(o.name) + '</span>' +
-      '<a class="btn secondary" href="' + o.url + '" download="' + esc(o.name) + '">Save · ' + fmt(o.size) + '</a></div>').join('');
+      '<span class="res-actions">' +
+        '<button class="btn secondary" data-done-preview="' + (i+1) + '">' + ic('play') + ' Preview</button>' +
+        '<a class="btn secondary" href="' + o.url + '" download="' + esc(o.name) + '">Save · ' + fmt(o.size) + '</a>' +
+      '</span></div>').join('');
   return '<div class="done-grid">' +
     '<div class="card pad">' +
       '<div class="preview"><video id="doneVid" controls playsinline src="' + first.url + '"></video>' +
@@ -1460,6 +1463,11 @@ function bindFlow(kind){
       if (kind === 'text') { st.positions = {}; st.selRows = new Set([0]); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0; if (st.previewUrl) { URL.revokeObjectURL(st.previewUrl); st.previewUrl = null; } }
       render();
     };
+    document.querySelectorAll('[data-done-preview]').forEach(b => b.onclick = () => {
+      const job = st.lastJob;
+      const o = job && job.outputs[+b.dataset.donePreview];
+      if (o) openPreview(o);
+    });
     const share = $('shareBtn');
     if (share) share.onclick = async () => {
       const job = st.lastJob, o = job && job.outputs[0];
