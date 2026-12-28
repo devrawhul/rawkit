@@ -550,6 +550,146 @@ const S = {
   keysOpen: false,
 };
 
+// ---------------- session persistence ----------------
+// Videos, hooks, settings and rendered clips are kept in IndexedDB so a
+// refresh does not wipe the workspace. Everything stays on this device.
+let hydrated = false;
+let persistTimer = null;
+let persistWarned = false;
+const uid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+
+function openDB(){
+  return new Promise((resolve, reject) => {
+    let req;
+    try { req = indexedDB.open('rawkit', 1); }
+    catch (e) { reject(e); return; }
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function kvGet(key){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readonly');
+    const req = tx.objectStore('kv').get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function kvSet(key, value){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function schedulePersist(){
+  if (!hydrated) return;
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistSession().catch(e => {
+      console.warn('Could not save session', e);
+      if (!persistWarned) {
+        persistWarned = true;
+        toast('Browser storage is full — this session may not survive a refresh');
+      }
+    });
+  }, 600);
+}
+async function persistSession(){
+  if (!hydrated) return;
+  S.outputs.forEach(o => { if (!o.id) o.id = uid(); });
+  const es = S.endslate, tx = S.text;
+  const rec = {
+    version: 1,
+    savedAt: Date.now(),
+    videos: { endslate: es.files, text: tx.files, custom: es.custom || null },
+    settings: {
+      endslate: { esType: es.esType, overlap: es.overlap, sel: [...es.sel], step: es.step === 2 ? 1 : es.step },
+      text: {
+        srcMode: tx.srcMode, csvName: tx.csvName, pasteText: tx.pasteText,
+        hooks: tx.hooks, hookSource: tx.hookSource, hookCycle: tx.hookCycle,
+        style: tx.style, weight: tx.weight, weightTouched: tx.weightTouched,
+        size: tx.size, pos: tx.pos, defaultPos: tx.defaultPos,
+        positions: tx.positions, color: tx.color,
+        step: tx.step === 2 ? 1 : tx.step,
+        selRows: [...tx.selRows], anchor: tx.anchor,
+        previewIdx: tx.previewIdx, focusIdx: tx.focusIdx,
+      },
+    },
+    route: S.route,
+    outputs: S.outputs.map(o => ({ id: o.id, name: o.name, size: o.size, kind: o.kind, ts: o.ts, blob: o.blob })),
+    jobs: S.jobs.map(j => ({
+      id: j.id, kind: j.kind, total: j.total, done: j.done, started: j.started,
+      status: j.status, outputIds: j.outputs.map(o => o.id).filter(Boolean),
+    })),
+  };
+  // Outputs created before this version only carry a URL. Fetch their blobs
+  // once so they can be stored too.
+  for (const o of S.outputs) {
+    if (!o.blob) {
+      try {
+        const blob = await (await fetch(o.url)).blob();
+        o.blob = blob;
+        const recOut = rec.outputs.find(x => x.id === o.id);
+        if (recOut) recOut.blob = blob;
+      } catch (e) {}
+    }
+  }
+  await kvSet('session', rec);
+}
+async function restoreSession(){
+  const rec = await kvGet('session');
+  if (!rec) return false;
+  if (!location.hash && rec.route) S.route = rec.route;
+  const fileOf = f => f instanceof File ? f : new File([f], f.name || 'video.mp4', { type: f.type || 'video/mp4' });
+  const videos = rec.videos || {};
+  S.endslate.files = (videos.endslate || []).map(fileOf);
+  S.text.files = (videos.text || []).map(fileOf);
+  S.endslate.custom = videos.custom ? fileOf(videos.custom) : null;
+  const es = rec.settings && rec.settings.endslate || {};
+  const tx = rec.settings && rec.settings.text || {};
+  Object.assign(S.endslate, {
+    esType: es.esType || 'default', overlap: es.overlap != null ? es.overlap : 1.2,
+    sel: new Set(es.sel || []), step: es.step || 0,
+  });
+  Object.assign(S.text, {
+    srcMode: tx.srcMode || 'csv', csvName: tx.csvName || '', pasteText: tx.pasteText || '',
+    hooks: tx.hooks || [], hookSource: tx.hookSource || [], hookCycle: tx.hookCycle || 0,
+    style: tx.style || 'classic', weight: tx.weight || 600,
+    weightTouched: !!tx.weightTouched, size: tx.size || 12, pos: tx.pos || 'center',
+    defaultPos: tx.defaultPos || 'center', positions: tx.positions || {},
+    color: tx.color || '#ffffff', step: tx.step || 0,
+    selRows: new Set(tx.selRows || [0]), anchor: tx.anchor || 0,
+    previewIdx: tx.previewIdx || 0, focusIdx: tx.focusIdx || 0,
+  });
+  if (S.text.step === 2 || S.endslate.step === 2) {
+    if (S.text.step === 2) S.text.step = 1;
+    if (S.endslate.step === 2) S.endslate.step = 1;
+  }
+  const byId = new Map();
+  S.outputs = (rec.outputs || []).filter(o => o && o.blob).map(o => {
+    const out = { id: o.id, name: o.name, size: o.size, kind: o.kind, ts: o.ts, blob: o.blob, url: URL.createObjectURL(o.blob) };
+    byId.set(o.id, out);
+    return out;
+  });
+  S.jobs = (rec.jobs || []).map(j => ({
+    id: j.id, kind: j.kind, total: j.total, done: j.done, started: j.started,
+    status: j.status === 'running' ? 'cancelled' : j.status,
+    outputs: (j.outputIds || []).map(id => byId.get(id)).filter(Boolean),
+    items: [], cancel: false, current: 0,
+  }));
+  for (const kind of ['text', 'endslate']) {
+    const st = S[kind];
+    if (st.step === 3) st.lastJob = S.jobs.find(j => j.kind === kind && j.outputs.length) || null;
+    if (st.step === 3 && !st.lastJob) st.step = st.files.length ? 1 : 0;
+  }
+  return true;
+}
+
 const TOOLS = [
   {id:'endslate', name:'Add Endslate', desc:'Add custom endslate to any video', icon:'wand', cls:'t-end', cat:'edit', works:true},
   {id:'text', name:'Add text', desc:'Add text on any video', icon:'type', cls:'t-text', cat:'edit', works:true},
@@ -621,6 +761,7 @@ function render(){
   else app.innerHTML = homeView();
   bindView(route);
   window.scrollTo(0,0);
+  schedulePersist();
 }
 
 // ---------------- home ----------------
@@ -972,7 +1113,7 @@ function downloadsView(){
   if (!S.outputs.length) {
     return '<div class="flow-head"><div><h2>Downloads</h2><div class="sub">Videos you finish in Rawkit land here</div></div></div>' +
       '<div class="card empty"><div class="big">' + ic('download') + '</div><b>Nothing here yet</b>' +
-      '<p>Finished videos stay available in this tab until you close it.</p>' +
+      '<p>Finished videos stay on this device so they survive a refresh. Use Clear to remove them.</p>' +
       '<div style="margin-top:18px"><button class="btn primary" data-go="endslate">Add an endslate</button></div></div>';
   }
   const rows = S.outputs.map((o,i) =>
@@ -983,7 +1124,8 @@ function downloadsView(){
         '<a class="btn secondary" href="' + o.url + '" download="' + esc(o.name) + '">Save · ' + fmt(o.size) + '</a>' +
       '</span></div>').join('');
   return '<div class="flow-head"><div><h2>Downloads</h2><div class="sub">' + S.outputs.length + ' video' + (S.outputs.length>1?'s':'') + ' finished this session</div></div>' +
-    '<div class="head-actions"><button class="btn primary" id="zipAllBtn">' + ic('download') + ' Save all as .zip</button></div></div>' +
+    '<div class="head-actions"><button class="btn secondary" id="clearOutputs">Clear</button>' +
+      '<button class="btn primary" id="zipAllBtn">' + ic('download') + ' Save all as .zip</button></div></div>' +
     '<div class="card pad">' + rows + '</div>';
 }
 // ---------------- preview player ----------------
@@ -1020,7 +1162,7 @@ function reportView(){
   return '<div class="flow-head"><div><h2>Report</h2><div class="sub">Found a bug or want a feature? Tell us.</div></div></div>' +
     '<div class="report-grid">' +
       '<div class="card pad">' +
-        '<h3>Send feedback</h3><p class="hint">This opens a pre-filled issue on our GitHub page.</p>' +
+        '<h3>Send feedback</h3><p class="hint">Copy or share your report — no account needed. A GitHub issue is optional and needs a GitHub login.</p>' +
         '<label class="field-label">Type</label>' +
         '<div class="pos-row" id="reportType">' +
           '<button class="chip active" data-rt="Bug" style="flex:1">Bug</button>' +
@@ -1028,7 +1170,11 @@ function reportView(){
           '<button class="chip" data-rt="Feedback" style="flex:1">Feedback</button></div>' +
         '<label class="field-label">Details</label>' +
         '<textarea class="text-input" id="reportText" rows="5" placeholder="What happened, or what would you like to see?"></textarea>' +
-        '<div class="flow-actions"><button class="btn primary" id="reportSend">' + ic('flag') + ' Create report</button></div>' +
+        '<div class="flow-actions report-actions">' +
+          '<button class="btn primary" id="reportCopy">' + ic('check') + ' Copy report</button>' +
+          '<button class="btn secondary" id="reportShare">' + ic('share') + ' Share…</button>' +
+          '<button class="btn ghost" id="reportSend">' + ic('flag') + ' GitHub issue</button>' +
+        '</div>' +
       '</div>' +
       '<div class="card pad">' +
         '<h3>About Rawkit</h3>' +
@@ -1062,6 +1208,19 @@ function bindView(route){
   if (route === 'downloads') {
     const z = $('zipAllBtn');
     if (z) z.onclick = () => zipAndDownload(S.outputs, 'rawkit-videos.zip', z);
+    const clear = $('clearOutputs');
+    if (clear) clear.onclick = () => {
+      if (!confirm('Clear all finished videos and job history from this device?')) return;
+      S.outputs.forEach(o => { try { URL.revokeObjectURL(o.url); } catch(e){} });
+      S.outputs = [];
+      S.jobs = [];
+      S.text.lastJob = null;
+      S.endslate.lastJob = null;
+      if (S.text.step === 3) S.text.step = S.text.files.length ? 1 : 0;
+      if (S.endslate.step === 3) S.endslate.step = S.endslate.files.length ? 1 : 0;
+      render();
+      toast('Cleared this device');
+    };
     document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
     document.querySelectorAll('[data-preview]').forEach(b => b.onclick = () => {
       const o = S.outputs[+b.dataset.preview];
@@ -1074,9 +1233,39 @@ function bindView(route){
       rt = b.dataset.rt;
       document.querySelectorAll('#reportType [data-rt]').forEach(x => x.classList.toggle('active', x === b));
     });
+    const reportText = () => 'Rawkit ' + rt + '\n' + $('reportText').value.trim() +
+      '\n\nApp: Rawkit web\nDate: ' + new Date().toLocaleString();
+    const needText = () => {
+      if ($('reportText').value.trim()) return true;
+      toast('Write a few details first');
+      return false;
+    };
+    $('reportCopy').onclick = async () => {
+      if (!needText()) return;
+      const text = reportText();
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Report copied — paste it in Slack or email');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('Report copied — paste it in Slack or email'); }
+        catch (e2) { toast('Could not copy — select the text and copy it manually'); }
+        ta.remove();
+      }
+    };
+    $('reportShare').onclick = async () => {
+      if (!needText()) return;
+      const text = reportText();
+      try {
+        if (navigator.share) await navigator.share({title:'Rawkit ' + rt, text});
+        else { await navigator.clipboard.writeText(text); toast('Sharing is not available here — report copied instead'); }
+      } catch (e) {}
+    };
     $('reportSend').onclick = () => {
+      if (!needText()) return;
       const body = $('reportText').value.trim();
-      if (!body) return toast('Write a few details first');
       const url = 'https://github.com/devrawhul/rawkit/issues/new?labels=' +
         encodeURIComponent(rt === 'Bug' ? 'bug' : rt === 'Feature request' ? 'enhancement' : 'feedback') +
         '&title=' + encodeURIComponent('[Rawkit] ' + rt) + '&body=' + encodeURIComponent(body + '\n\n— sent from Rawkit web');
@@ -1415,6 +1604,7 @@ function updateTextPreview(){
   el.style.textShadow = st.style === 'neon'
     ? '0 0 10px ' + st.color + ', 0 0 22px ' + st.color
     : st.style === 'shadow' ? '0 3px 10px rgba(0,0,0,.65)' : '0 1px 5px rgba(0,0,0,.45)';
+  schedulePersist();
 }
 window.addEventListener('resize', () => { if ($('previewStage')) fitPreview(); });
 
@@ -1862,9 +2052,11 @@ async function startJob(kind){
       const base=files[i].name.replace(/\.[^.]+$/,'');
       const name=base+(kind==='endslate'?'-endslate':'-text')+'.mp4';
       job.items[i].status='done';
-      job.outputs.push({name,url,size:blob.size});
-      S.outputs.unshift({name,url,size:blob.size,kind,ts:Date.now()});
+      const output = {id:uid(), name, url, size:blob.size, kind, ts:Date.now(), blob};
+      job.outputs.push(output);
+      S.outputs.unshift(output);
       job.done++;
+      schedulePersist();
     } catch(e){
       if (job.cancel) break;
       job.items[i].status='error';
@@ -1976,8 +2168,14 @@ document.addEventListener('keydown', e => {
 });
 
 // init
-S.route = (location.hash.replace(/^#\//,'') || 'home').split('?')[0];
-render();
+(async () => {
+  try { await restoreSession(); }
+  catch (e) { console.warn('Could not restore session', e); }
+  hydrated = true;
+  const route = (location.hash.replace(/^#\//,'') || '').split('?')[0];
+  if (route) S.route = route;
+  render();
+})();
 </script>
 </body>
 </html>
