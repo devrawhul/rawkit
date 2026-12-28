@@ -1846,7 +1846,13 @@ function probe(log){
   const vline = (log.match(/Stream #\d+:\d+[^\n]*Video:[^\n]*/) || [''])[0];
   const dim = vline.match(/(\d{2,5})x(\d{2,5})/);
   const fpsm = vline.match(/([\d.]+)\s*fps/);
-  return { duration, width: dim?+dim[1]:0, height: dim?+dim[2]:0, fps: fpsm?fpsm[1]:'30',
+  let width = dim?+dim[1]:0, height = dim?+dim[2]:0;
+  // ffmpeg autorotates phone clips during export, but logs the stored dimensions.
+  // Swap them here so overlays are drawn in the same orientation as the exported video.
+  const rotm = log.match(/rotation of (-?[\d.]+) degrees/) || log.match(/rotate\s*:\s*(-?\d+)/);
+  const rot = rotm ? ((+rotm[1])%360+360)%360 : 0;
+  if (rot === 90 || rot === 270) { const t = width; width = height; height = t; }
+  return { duration, width, height, fps: fpsm?fpsm[1]:'30',
     hasAudio: /Stream #\d+:\d+[^\n]*Audio:/.test(log) };
 }
 function decodedDuration(lines){
