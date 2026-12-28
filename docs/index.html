@@ -1077,7 +1077,7 @@ function bindView(route){
     $('reportSend').onclick = () => {
       const body = $('reportText').value.trim();
       if (!body) return toast('Write a few details first');
-      const url = 'https://github.com/devrawhul/endslate-adder/issues/new?labels=' +
+      const url = 'https://github.com/devrawhul/rawkit/issues/new?labels=' +
         encodeURIComponent(rt === 'Bug' ? 'bug' : rt === 'Feature request' ? 'enhancement' : 'feedback') +
         '&title=' + encodeURIComponent('[Rawkit] ' + rt) + '&body=' + encodeURIComponent(body + '\n\n— sent from Rawkit web');
       window.open(url, '_blank');

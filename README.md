@@ -24,7 +24,7 @@ Requires Python 3 and ffmpeg/ffprobe on your PATH.
 ## Web app (no install, phone-friendly)
 
 **Rawkit** — a mobile-friendly web app — lives in `docs/` and is hosted on
-GitHub Pages: **https://devrawhul.github.io/endslate-adder/**
+GitHub Pages: **https://devrawhul.github.io/rawkit/**
 
 Open it on any phone or computer, pick videos or a whole folder, and use
 **Add Endslate** or **Add Text**. Videos are processed entirely on the
