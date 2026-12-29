@@ -229,6 +229,12 @@ body.flow-lock .text-grid{flex:1}
 .preview-box .ph{position:absolute; inset:0; color:#8a8a96; font-size:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:20px}
 .preview-box .ph svg{width:26px;height:26px}
 .preview-foot{padding:10px 14px; font-size:11px; color:var(--muted); text-align:center; border-top:1px solid var(--line); flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.preview-controls{display:flex; align-items:center; gap:8px; padding:10px 12px; border-top:1px solid var(--line); flex-shrink:0; background:#fff}
+.preview-controls .ctl-btn{width:30px; height:30px; border:0; border-radius:9px; background:var(--chip); color:var(--ink); display:grid; place-items:center; cursor:pointer; flex-shrink:0}
+.preview-controls .ctl-btn:hover{background:var(--brand-soft); color:var(--brand-ink)}
+.preview-controls .ctl-btn svg{width:15px; height:15px}
+.preview-controls .seek{flex:1; min-width:0; margin:0; height:4px; accent-color:var(--brand)}
+.preview-time{font-size:10.5px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; flex-shrink:0}
 .preview-text{white-space:pre-wrap}
 .preview-shade{position:absolute; left:0; right:0; bottom:0; height:45%; background:linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,0,0,.42)); pointer-events:none; display:none}
 .props-card{overflow-y:auto; scrollbar-width:thin; scrollbar-color:#d6d6e0 transparent}
@@ -519,6 +525,9 @@ const ICONS = {
   check:'<path d="m5 12 5 5 9-11" stroke-width="3"/>',
   film:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 8h4"/><path d="M3 16h4"/><path d="M17 8h4"/><path d="M17 16h4"/>',
   play:'<path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',
+  pause:'<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+  volume:'<path d="M11 5 6 9H2v6h4l5 4Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
+  volumeX:'<path d="M11 5 6 9H2v6h4l5 4Z"/><path d="m16 9 6 6"/><path d="m22 9-6 6"/>',
   download:'<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/>',
   share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4"/><path d="m8.6 13.5 6.8 4"/>',
   type:'<path d="M4 7V5h16v2"/><path d="M12 5v14"/><path d="M8 19h8"/>',
@@ -554,7 +563,7 @@ const S = {
   activeJob: null,
   outputs: [],
   endslate: {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null},
-  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeSecs:2, lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
+  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeSecs:0.5, lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
   keysOpen: false,
 };
 
@@ -672,7 +681,7 @@ async function restoreSession(){
     weightTouched: !!tx.weightTouched, size: tx.size || 12, pos: tx.pos || 'center',
     defaultPos: tx.defaultPos || 'center', positions: tx.positions || {},
     color: tx.color || '#ffffff',
-    fadeOut: !!tx.fadeOut, fadeSecs: Math.min(5, Math.max(1.5, +tx.fadeSecs || 2)),
+    fadeOut: !!tx.fadeOut, fadeSecs: Math.min(0.5, Math.max(0.25, +tx.fadeSecs || 0.5)),
     step: tx.step || 0,
     selRows: new Set(tx.selRows || [0]), anchor: tx.anchor || 0,
     previewIdx: tx.previewIdx || 0, focusIdx: tx.focusIdx || 0,
@@ -959,6 +968,12 @@ function textPreviewCard(){
         '<div class="ph hidden" id="previewPh">' + ic('film') + '<span>Select a video to preview</span></div>' +
       '</div>' +
     '</div>' +
+    '<div class="preview-controls">' +
+      '<button class="ctl-btn" id="previewPlay" title="Play / pause" aria-label="Play or pause">' + ic('play') + '</button>' +
+      '<input type="range" class="slider-input seek" id="previewSeek" min="0" max="1000" step="1" value="0" aria-label="Seek preview">' +
+      '<span class="preview-time" id="previewTime">0:00 / 0:00</span>' +
+      '<button class="ctl-btn" id="previewMute" title="Unmute" aria-label="Mute or unmute">' + ic('volumeX') + '</button>' +
+    '</div>' +
     '<div class="preview-foot" id="previewName">No video selected</div>' +
   '</div>';
 }
@@ -999,10 +1014,10 @@ function textPropsCard(){
       '</div>' +
       (st.fadeOut ?
         '<div class="fade-body">' +
-          '<div class="range-line"><span>Starts before end</span><b id="fadeLabel">' + st.fadeSecs.toFixed(1) + 's</b></div>' +
-          '<div class="size-row"><input type="range" class="slider-input" id="fadeRange" min="1.5" max="5" step="0.1" value="' + st.fadeSecs + '">' +
-            '<input type="number" class="num-input" id="fadeNum" min="1.5" max="5" step="0.1" value="' + st.fadeSecs + '" aria-label="Fade out seconds"></div>' +
-          '<p class="fade-note">Eases from 100% to 0% and is fully gone before the end slate.</p>' +
+          '<div class="range-line"><span>Fade duration</span><b id="fadeLabel">' + st.fadeSecs.toFixed(2) + 's</b></div>' +
+          '<div class="size-row"><input type="range" class="slider-input" id="fadeRange" min="0.25" max="0.5" step="0.05" value="' + st.fadeSecs + '">' +
+            '<input type="number" class="num-input" id="fadeNum" min="0.25" max="0.5" step="0.05" value="' + st.fadeSecs + '" aria-label="Fade out seconds"></div>' +
+          '<p class="fade-note">Quick ease-out to 0%, timed to finish before the end slate.</p>' +
         '</div>' : '') +
     '</div>' +
   '</div>';
@@ -1054,16 +1069,15 @@ function keysBarHTML(){
   '</div>';
 }
 function sizeName(v){ return v < 34 ? 'Small' : v < 67 ? 'Medium' : 'Large'; }
-// The user chooses how long before the video end the fade starts. It always
-// finishes where the end slate begins (its overlap), so text never sits on
-// the slate; the 1.5s minimum keeps that possible for the default slate.
+// The fade lasts the chosen short duration and finishes exactly where the
+// end slate begins (its overlap), so text never sits on top of the slate.
 function fadeWindow(st, duration){
   if (!st.fadeOut) return null;
-  const lead = Math.max(0, +st.fadeSecs || 0);
+  const want = Math.max(0, +st.fadeSecs || 0);
   const overlap = Math.max(0, +S.endslate.overlap || 0);
   const end = Math.max(0, duration - overlap);
-  const start = Math.max(0, Math.min(duration - lead, end - 0.3));
-  return { start, end, dur: Math.max(0, end - start) };
+  const start = Math.max(0, end - want);
+  return { start, end, dur: end - start };
 }
 function fadeOpacity(t, st, duration){
   const f = fadeWindow(st, duration);
@@ -1487,12 +1501,12 @@ function bindFlow(kind){
       const fadeToggle = $('fadeToggle');
       if (fadeToggle) fadeToggle.onclick = () => { st.fadeOut = !st.fadeOut; render(); };
       const setFade = v => {
-        const n = Math.min(5, Math.max(1.5, Math.round((+v || 2) * 10) / 10));
+        const n = Math.min(0.5, Math.max(0.25, Math.round((+v || 0.5) * 100) / 100));
         st.fadeSecs = n;
         const fr = $('fadeRange'), fn = $('fadeNum'), fl = $('fadeLabel');
         if (fr) fr.value = n;
         if (fn && document.activeElement !== fn) fn.value = n;
-        if (fl) fl.textContent = n.toFixed(1) + 's';
+        if (fl) fl.textContent = n.toFixed(2) + 's';
         updatePreviewFade(); schedulePersist();
       };
       const fadeRange = $('fadeRange'), fadeNum = $('fadeNum');
@@ -1596,23 +1610,65 @@ function previewIndex(){
   if (st.previewIdx == null || st.previewIdx < 0 || st.previewIdx >= st.files.length) st.previewIdx = 0;
   return st.previewIdx;
 }
+function fmtTime(s){
+  s = Math.max(0, Math.round(s || 0));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function updatePreviewControls(){
+  const vid = $('previewVid'), seek = $('previewSeek');
+  const time = $('previewTime'), play = $('previewPlay'), mute = $('previewMute');
+  if (!vid || !seek || !time) return;
+  const dur = isFinite(vid.duration) ? vid.duration : 0;
+  if (dur > 0) seek.value = Math.round((vid.currentTime / dur) * 1000);
+  time.textContent = fmtTime(vid.currentTime) + ' / ' + fmtTime(dur);
+  if (play) play.innerHTML = ic(vid.paused ? 'play' : 'pause');
+  if (mute) {
+    mute.innerHTML = ic(vid.muted ? 'volumeX' : 'volume');
+    mute.title = vid.muted ? 'Unmute' : 'Mute';
+  }
+}
+function bindPreviewControls(){
+  const vid = $('previewVid'), seek = $('previewSeek');
+  const play = $('previewPlay'), mute = $('previewMute');
+  if (!vid || !seek) return;
+  if (play) play.onclick = () => {
+    if (vid.paused) vid.play().catch(()=>{}); else vid.pause();
+    updatePreviewControls();
+  };
+  if (mute) mute.onclick = () => {
+    vid.muted = !vid.muted;
+    if (!vid.muted) vid.play().catch(()=>{});
+    updatePreviewControls();
+  };
+  seek.addEventListener('input', e => {
+    const dur = isFinite(vid.duration) ? vid.duration : 0;
+    if (dur > 0) vid.currentTime = (Math.max(0, Math.min(1000, +e.target.value)) / 1000) * dur;
+    updatePreviewFade();
+    updatePreviewControls();
+  });
+  vid.addEventListener('play', updatePreviewControls);
+  vid.addEventListener('pause', updatePreviewControls);
+  updatePreviewControls();
+}
 function setupPreviewVideo(){
   const st = S.text;
   const vid = $('previewVid'), stage = $('previewStage'), ph = $('previewPh');
   if (!vid) return;
+  bindPreviewControls();
   sizePreviewBox();
   const idx = previewIndex();
   const file = idx >= 0 ? st.files[idx] : null;
   const nameEl = $('previewName');
   if (nameEl) nameEl.textContent = file ? file.name : 'No video selected';
+  ['previewPlay','previewSeek','previewMute'].forEach(id => { const el = $(id); if (el) el.disabled = !file; });
   if (!file) { stage.classList.add('hidden'); ph.classList.remove('hidden'); sizePreviewBox(); return; }
   stage.classList.remove('hidden'); ph.classList.add('hidden');
   if (st.previewUrl) URL.revokeObjectURL(st.previewUrl);
   st.previewUrl = URL.createObjectURL(file);
   vid.src = st.previewUrl;
-  vid.onloadedmetadata = () => fitPreview();
-  vid.ontimeupdate = updatePreviewFade;
-  vid.onseeked = updatePreviewFade;
+  vid.onloadedmetadata = () => { fitPreview(); updatePreviewControls(); };
+  vid.ontimeupdate = () => { updatePreviewFade(); updatePreviewControls(); };
+  vid.onseeked = () => { updatePreviewFade(); updatePreviewControls(); };
   vid.play().catch(()=>{});
 }
 // The preview frame defaults to 9:16 and adapts to the clip's own ratio, so
