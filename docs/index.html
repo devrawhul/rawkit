@@ -563,7 +563,7 @@ const S = {
   activeJob: null,
   outputs: [],
   endslate: {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null},
-  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeSecs:0.5, lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
+  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeSecs:0.5, fadeStart:2, lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
   keysOpen: false,
 };
 
@@ -632,7 +632,7 @@ async function persistSession(){
         style: tx.style, weight: tx.weight, weightTouched: tx.weightTouched,
         size: tx.size, pos: tx.pos, defaultPos: tx.defaultPos,
         positions: tx.positions, color: tx.color,
-        fadeOut: tx.fadeOut, fadeSecs: tx.fadeSecs,
+        fadeOut: tx.fadeOut, fadeSecs: tx.fadeSecs, fadeStart: tx.fadeStart,
         step: tx.step === 2 ? 1 : tx.step,
         selRows: [...tx.selRows], anchor: tx.anchor,
         previewIdx: tx.previewIdx, focusIdx: tx.focusIdx,
@@ -681,7 +681,9 @@ async function restoreSession(){
     weightTouched: !!tx.weightTouched, size: tx.size || 12, pos: tx.pos || 'center',
     defaultPos: tx.defaultPos || 'center', positions: tx.positions || {},
     color: tx.color || '#ffffff',
-    fadeOut: !!tx.fadeOut, fadeSecs: Math.min(0.5, Math.max(0.25, +tx.fadeSecs || 0.5)),
+    fadeOut: !!tx.fadeOut,
+    fadeSecs: Math.min(0.5, Math.max(0.25, +tx.fadeSecs || 0.5)),
+    fadeStart: Math.min(5, Math.max(1.25, +tx.fadeStart || 2)),
     step: tx.step || 0,
     selRows: new Set(tx.selRows || [0]), anchor: tx.anchor || 0,
     previewIdx: tx.previewIdx || 0, focusIdx: tx.focusIdx || 0,
@@ -1016,8 +1018,11 @@ function textPropsCard(){
         '<div class="fade-body">' +
           '<div class="range-line"><span>Fade duration</span><b id="fadeLabel">' + st.fadeSecs.toFixed(2) + 's</b></div>' +
           '<div class="size-row"><input type="range" class="slider-input" id="fadeRange" min="0.25" max="0.5" step="0.05" value="' + st.fadeSecs + '">' +
-            '<input type="number" class="num-input" id="fadeNum" min="0.25" max="0.5" step="0.05" value="' + st.fadeSecs + '" aria-label="Fade out seconds"></div>' +
-          '<p class="fade-note">Quick ease-out to 0%, timed to finish before the end slate.</p>' +
+            '<input type="number" class="num-input" id="fadeNum" min="0.25" max="0.5" step="0.05" value="' + st.fadeSecs + '" aria-label="Fade duration in seconds"></div>' +
+          '<div class="range-line"><span>Starts before end</span><b id="fadeStartLabel">' + st.fadeStart.toFixed(2) + 's</b></div>' +
+          '<div class="size-row"><input type="range" class="slider-input" id="fadeStartRange" min="1.25" max="5" step="0.25" value="' + st.fadeStart + '">' +
+            '<input type="number" class="num-input" id="fadeStartNum" min="1.25" max="5" step="0.25" value="' + st.fadeStart + '" aria-label="Fade start in seconds before end"></div>' +
+          '<p class="fade-note">Duration = fade speed. Start = when it begins. It always finishes before the end slate.</p>' +
         '</div>' : '') +
     '</div>' +
   '</div>';
@@ -1069,13 +1074,15 @@ function keysBarHTML(){
   '</div>';
 }
 function sizeName(v){ return v < 34 ? 'Small' : v < 67 ? 'Medium' : 'Large'; }
-// The fade lasts the chosen short duration and finishes exactly where the
-// end slate begins (its overlap), so text never sits on top of the slate.
+// "When" is when the fade starts, measured back from the video end.
+// "Duration" is how long the ease-out lasts. They are independent, and the
+// fade is clamped to finish before the end slate begins.
 function fadeWindow(st, duration){
   if (!st.fadeOut) return null;
   const want = Math.max(0, +st.fadeSecs || 0);
+  const at = Math.max(0, +st.fadeStart || 0);
   const overlap = Math.max(0, +S.endslate.overlap || 0);
-  const end = Math.max(0, duration - overlap);
+  const end = Math.max(0, Math.min(duration - at, duration - overlap));
   const start = Math.max(0, end - want);
   return { start, end, dur: end - start };
 }
@@ -1514,6 +1521,21 @@ function bindFlow(kind){
       if (fadeNum) {
         fadeNum.addEventListener('input', e => { if (e.target.value !== '') setFade(e.target.value); });
         fadeNum.addEventListener('blur', () => setFade(st.fadeSecs));
+      }
+      const setFadeStart = v => {
+        const n = Math.min(5, Math.max(1.25, Math.round((+v || 2) * 4) / 4));
+        st.fadeStart = n;
+        const fr = $('fadeStartRange'), fn = $('fadeStartNum'), fl = $('fadeStartLabel');
+        if (fr) fr.value = n;
+        if (fn && document.activeElement !== fn) fn.value = n;
+        if (fl) fl.textContent = n.toFixed(2) + 's';
+        updatePreviewFade(); schedulePersist();
+      };
+      const fadeStartRange = $('fadeStartRange'), fadeStartNum = $('fadeStartNum');
+      if (fadeStartRange) fadeStartRange.addEventListener('input', e => setFadeStart(e.target.value));
+      if (fadeStartNum) {
+        fadeStartNum.addEventListener('input', e => { if (e.target.value !== '') setFadeStart(e.target.value); });
+        fadeStartNum.addEventListener('blur', () => setFadeStart(st.fadeStart));
       }
       setupPreviewVideo();
       updateTextPreview();
