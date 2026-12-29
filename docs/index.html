@@ -193,6 +193,9 @@ body.flow-lock #app > .card{max-height:100%; overflow-y:auto}
 .es-option.drag{border-color:var(--brand); background:var(--brand-soft)}
 .pos-mini{width:27px; height:23px; border-radius:7px; border:1.5px solid var(--line); background:#fff; display:grid; place-items:center; cursor:pointer; color:#9a9aa4; padding:0}
 .pos-mini svg{width:13px; height:13px}
+.row-del{width:27px; height:27px; border-radius:8px; border:1.5px solid transparent; background:transparent; display:grid; place-items:center; cursor:pointer; color:#a0a0aa; padding:0; flex-shrink:0; transition:color .14s, border-color .14s, background .14s}
+.row-del:hover{color:#c94747; border-color:#f0c9c9; background:#fff2f2}
+.row-del svg{width:14px; height:14px}
 .pos-mini.on{border-color:var(--brand); color:var(--brand-ink); background:var(--brand-soft)}
 .swatch.sel{outline:3px solid var(--brand); outline-offset:2px}
 .out-line{display:flex; justify-content:space-between; font-size:13px; padding:6px 0}
@@ -535,6 +538,7 @@ const ICONS = {
   arrowUR:'<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
   home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>',
   x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  trash:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 15H6L5 6"/><path d="M10 11v5M14 11v5"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   flag:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
   shield:'<path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/>',
@@ -924,7 +928,8 @@ function videoListHTML(kind){
       '<span class="checkbox' + (st.sel.has(i)?' on':'') + '">' + (st.sel.has(i)?ic('check'):'') + '</span>' +
       '<span class="thumb">' + ic('film') + '</span>' +
       '<span class="name">' + esc(f.name) + '</span>' +
-      '<span class="size">' + fmt(f.size) + '</span></div>').join('');
+      '<span class="size">' + fmt(f.size) + '</span>' +
+      '<button class="row-del" data-delrow="' + i + '" title="Remove video" aria-label="Remove ' + esc(f.name) + '">' + ic('trash') + '</button></div>').join('');
   return '<div class="card list-card">' +
     '<div class="selbar"><label id="selAllLbl"><span class="checkbox' + (st.sel.size===st.files.length?' on':'') + '">' + (st.sel.size===st.files.length?ic('check'):'') + '</span> Select all</label>' +
     '<span class="count">' + st.sel.size + ' of ' + st.files.length + ' selected</span></div>' +
@@ -945,7 +950,10 @@ function hookMapHTML(){
             '<button class="pos-mini' + (posFor(i)===p?' on':'') + '" data-posrow="' + i + '" data-posval="' + p + '" title="Text ' + p + '">' + ic(icn) + '</button>').join('') +
         '</span>' +
       '</span>' +
-      '<span class="size" style="margin-top:6px">#' + (i+1) + '</span></div>';
+      '<span style="display:flex; align-items:center; gap:5px; margin-top:6px">' +
+        '<span class="size">#' + (i+1) + '</span>' +
+        '<button class="row-del" data-delrow="' + i + '" title="Remove video" aria-label="Remove ' + esc(f.name) + '">' + ic('trash') + '</button>' +
+      '</span></div>';
   }).join('');
   const missing = st.files.filter((f,i) => !(st.hooks[i]||'').trim()).length;
   return '<div class="card list-card">' +
@@ -1253,6 +1261,40 @@ function reportView(){
 }
 
 // ---------------- view bindings ----------------
+// Remove a video (and its per-video settings) without disturbing the other
+// rows' hooks, positions, or selections.
+function removeVideoAt(kind, i){
+  const st = S[kind];
+  if (!st || i < 0 || i >= st.files.length) return;
+  const oneToOne = kind === 'text' && st.hookSource.length === st.files.length;
+  st.files.splice(i, 1);
+  if (kind === 'text') {
+    st.hooks.splice(i, 1);
+    if (oneToOne) st.hookSource.splice(i, 1);
+    const positions = {};
+    Object.keys(st.positions).forEach(k => {
+      const n = +k;
+      if (n === i) return;
+      positions[n > i ? n - 1 : n] = st.positions[k];
+    });
+    st.positions = positions;
+    const remap = n => n > i ? n - 1 : n;
+    const kept = [...st.selRows].filter(n => n !== i).map(remap);
+    st.selRows = new Set(kept.length ? kept : (st.files.length ? [Math.min(i, st.files.length - 1)] : []));
+    if (st.previewIdx >= st.files.length) st.previewIdx = Math.max(0, st.files.length - 1);
+    else if (st.previewIdx > i) st.previewIdx--;
+    if (st.focusIdx >= st.files.length) st.focusIdx = Math.max(0, st.files.length - 1);
+    else if (st.focusIdx > i) st.focusIdx--;
+    if (st.previewIdx < 0) st.previewIdx = 0;
+    if (st.anchor > i) st.anchor--;
+    if (st.previewUrl) { try { URL.revokeObjectURL(st.previewUrl); } catch(e){} st.previewUrl = null; }
+  } else {
+    st.sel = new Set([...st.sel].filter(n => n !== i).map(n => n > i ? n - 1 : n));
+  }
+  if (!st.files.length) st.step = 0;
+  render();
+  toast('Video removed');
+}
 function bindView(route){
   if (route === 'home') {
     document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
@@ -1417,7 +1459,12 @@ function bindFlow(kind){
   }
   if (st.step === 1) {
     $('settingsBack').onclick = () => { st.step = 0; render(); };
-    if (kind === 'endslate') document.querySelectorAll('[data-row]').forEach(r => r.onclick = () => {
+    document.querySelectorAll('[data-delrow]').forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      removeVideoAt(kind, +b.dataset.delrow);
+    });
+    if (kind === 'endslate') document.querySelectorAll('[data-row]').forEach(r => r.onclick = e => {
+      if (e.target.closest('.row-del')) return;
       const i = +r.dataset.row;
       st.sel.has(i) ? st.sel.delete(i) : st.sel.add(i);
       render();
@@ -1434,7 +1481,7 @@ function bindFlow(kind){
       });
     } else {
       document.querySelectorAll('.map-row').forEach(r => r.addEventListener('click', e => {
-        if (e.target.closest('.hook-input') || e.target.closest('.pos-mini')) return;
+        if (e.target.closest('.hook-input') || e.target.closest('.pos-mini') || e.target.closest('.row-del')) return;
         selectRow(+r.dataset.row, e);
       }));
       document.querySelectorAll('.hook-input').forEach(inp => {
