@@ -247,6 +247,14 @@ body.flow-lock .text-grid{flex:1}
 .num-input:focus{border-color:var(--brand)}
 .prop .swatch-row{gap:9px; flex-wrap:wrap}
 .prop .swatch{width:27px; height:27px}
+.fade-head{display:flex; align-items:center; justify-content:space-between; gap:12px}
+.fade-title{font-size:12px; font-weight:700; color:#4a4a55}
+.switch{width:40px; height:24px; border-radius:99px; border:0; background:#d7d7df; padding:3px; cursor:pointer; transition:background .18s; flex-shrink:0; display:flex; align-items:center}
+.switch span{display:block; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.28); transition:transform .18s}
+.switch.on{background:var(--brand)}
+.switch.on span{transform:translateX(16px)}
+.fade-body{margin-top:12px}
+.fade-note{margin:10px 0 0; font-size:11px; line-height:1.5; color:var(--muted)}
 .swatch-pick{position:relative; width:27px; height:27px; border-radius:50%; border:2px solid var(--line); cursor:pointer; padding:0; flex-shrink:0; background:conic-gradient(#f19e58,#d7889d,#5e6eac,#80a59e,#f2c14e,#f19e58)}
 .swatch-pick input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; border:0; padding:0}
 .swatch-pick.sel{outline:3px solid var(--brand); outline-offset:2px}
@@ -546,7 +554,7 @@ const S = {
   activeJob: null,
   outputs: [],
   endslate: {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null},
-  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
+  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeSecs:2, lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
   keysOpen: false,
 };
 
@@ -615,6 +623,7 @@ async function persistSession(){
         style: tx.style, weight: tx.weight, weightTouched: tx.weightTouched,
         size: tx.size, pos: tx.pos, defaultPos: tx.defaultPos,
         positions: tx.positions, color: tx.color,
+        fadeOut: tx.fadeOut, fadeSecs: tx.fadeSecs,
         step: tx.step === 2 ? 1 : tx.step,
         selRows: [...tx.selRows], anchor: tx.anchor,
         previewIdx: tx.previewIdx, focusIdx: tx.focusIdx,
@@ -662,7 +671,9 @@ async function restoreSession(){
     style: tx.style || 'classic', weight: tx.weight || 600,
     weightTouched: !!tx.weightTouched, size: tx.size || 12, pos: tx.pos || 'center',
     defaultPos: tx.defaultPos || 'center', positions: tx.positions || {},
-    color: tx.color || '#ffffff', step: tx.step || 0,
+    color: tx.color || '#ffffff',
+    fadeOut: !!tx.fadeOut, fadeSecs: Math.min(5, Math.max(1.5, +tx.fadeSecs || 2)),
+    step: tx.step || 0,
     selRows: new Set(tx.selRows || [0]), anchor: tx.anchor || 0,
     previewIdx: tx.previewIdx || 0, focusIdx: tx.focusIdx || 0,
   });
@@ -982,6 +993,18 @@ function textPropsCard(){
       [['top','Top'],['center','Center'],['bottom','Bottom']].map(([p,lbl]) =>
         '<button class="chip' + (posFor(previewIndex())===p?' active':'') + '" data-pos="' + p + '">' + lbl + '</button>').join('') +
     '</div></div>' +
+    '<div class="prop">' +
+      '<div class="fade-head"><span class="fade-title">Fade out</span>' +
+        '<button class="switch' + (st.fadeOut?' on':'') + '" id="fadeToggle" role="switch" aria-checked="' + (st.fadeOut?'true':'false') + '" aria-label="Fade out"><span></span></button>' +
+      '</div>' +
+      (st.fadeOut ?
+        '<div class="fade-body">' +
+          '<div class="range-line"><span>Starts before end</span><b id="fadeLabel">' + st.fadeSecs.toFixed(1) + 's</b></div>' +
+          '<div class="size-row"><input type="range" class="slider-input" id="fadeRange" min="1.5" max="5" step="0.1" value="' + st.fadeSecs + '">' +
+            '<input type="number" class="num-input" id="fadeNum" min="1.5" max="5" step="0.1" value="' + st.fadeSecs + '" aria-label="Fade out seconds"></div>' +
+          '<p class="fade-note">Eases from 100% to 0% and is fully gone before the end slate.</p>' +
+        '</div>' : '') +
+    '</div>' +
   '</div>';
 }
 function settingsStep(kind){
@@ -1031,6 +1054,26 @@ function keysBarHTML(){
   '</div>';
 }
 function sizeName(v){ return v < 34 ? 'Small' : v < 67 ? 'Medium' : 'Large'; }
+// The user chooses how long before the video end the fade starts. It always
+// finishes where the end slate begins (its overlap), so text never sits on
+// the slate; the 1.5s minimum keeps that possible for the default slate.
+function fadeWindow(st, duration){
+  if (!st.fadeOut) return null;
+  const lead = Math.max(0, +st.fadeSecs || 0);
+  const overlap = Math.max(0, +S.endslate.overlap || 0);
+  const end = Math.max(0, duration - overlap);
+  const start = Math.max(0, Math.min(duration - lead, end - 0.3));
+  return { start, end, dur: Math.max(0, end - start) };
+}
+function fadeOpacity(t, st, duration){
+  const f = fadeWindow(st, duration);
+  if (!f) return 1;
+  if (f.end <= 0) return 0;
+  if (t <= f.start) return 1;
+  if (t >= f.end) return 0;
+  const x = (t - f.start) / (f.end - f.start);
+  return 1 - (x * x * (3 - 2 * x));
+}
 
 // ---- step 2: processing ----
 function queueRowsHTML(job){
@@ -1441,6 +1484,23 @@ function bindFlow(kind){
         cc.parentElement.classList.add('sel'); cc.parentElement.style.background = st.color;
         updateTextPreview();
       });
+      const fadeToggle = $('fadeToggle');
+      if (fadeToggle) fadeToggle.onclick = () => { st.fadeOut = !st.fadeOut; render(); };
+      const setFade = v => {
+        const n = Math.min(5, Math.max(1.5, Math.round((+v || 2) * 10) / 10));
+        st.fadeSecs = n;
+        const fr = $('fadeRange'), fn = $('fadeNum'), fl = $('fadeLabel');
+        if (fr) fr.value = n;
+        if (fn && document.activeElement !== fn) fn.value = n;
+        if (fl) fl.textContent = n.toFixed(1) + 's';
+        updatePreviewFade(); schedulePersist();
+      };
+      const fadeRange = $('fadeRange'), fadeNum = $('fadeNum');
+      if (fadeRange) fadeRange.addEventListener('input', e => setFade(e.target.value));
+      if (fadeNum) {
+        fadeNum.addEventListener('input', e => { if (e.target.value !== '') setFade(e.target.value); });
+        fadeNum.addEventListener('blur', () => setFade(st.fadeSecs));
+      }
       setupPreviewVideo();
       updateTextPreview();
       updateRowSelectionUI();
@@ -1551,6 +1611,8 @@ function setupPreviewVideo(){
   st.previewUrl = URL.createObjectURL(file);
   vid.src = st.previewUrl;
   vid.onloadedmetadata = () => fitPreview();
+  vid.ontimeupdate = updatePreviewFade;
+  vid.onseeked = updatePreviewFade;
   vid.play().catch(()=>{});
 }
 // The preview frame defaults to 9:16 and adapts to the clip's own ratio, so
@@ -1612,7 +1674,15 @@ function updateTextPreview(){
   el.style.textShadow = st.style === 'neon'
     ? '0 0 10px ' + st.color + ', 0 0 22px ' + st.color
     : st.style === 'shadow' ? '0 3px 10px rgba(0,0,0,.65)' : '0 1px 5px rgba(0,0,0,.45)';
+  updatePreviewFade();
   schedulePersist();
+}
+function updatePreviewFade(){
+  const st = S.text;
+  const el = $('previewText'), vid = $('previewVid');
+  if (!el || !vid) return;
+  const dur = isFinite(vid.duration) ? vid.duration : 0;
+  el.style.opacity = dur > 0 ? fadeOpacity(vid.currentTime, st, dur).toFixed(3) : '1';
 }
 window.addEventListener('resize', () => { if ($('previewStage')) fitPreview(); });
 
@@ -1986,6 +2056,18 @@ async function makeTextPNG(w, h, o){
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   return new Uint8Array(await blob.arrayBuffer());
 }
+// One byte per frame drives the text layer's alpha. It is scaled up by
+// ffmpeg, so the mask stays tiny even for long videos.
+function makeFadeMask(duration, fps, st){
+  const count = Math.max(1, Math.ceil(duration * fps) + 1);
+  const px = 16, frame = px * px;
+  const data = new Uint8Array(count * frame);
+  for (let i = 0; i < count; i++) {
+    const a = Math.round(fadeOpacity(i / fps, st, duration) * 255);
+    data.fill(a, i * frame, (i + 1) * frame);
+  }
+  return data;
+}
 async function renderTextOne(file, st, text, pos){
   st = Object.assign({}, st, {pos: pos || st.pos});
   await loadEngine();
@@ -1997,8 +2079,19 @@ async function renderTextOne(file, st, text, pos){
     throw new Error('Could not read this video. Try a different clip (MP4 or MOV works best).');
   const png = await makeTextPNG(info.width, info.height, Object.assign({}, st, {text}));
   await ffmpeg.writeFile('text.png', png);
-  const args=['-hide_banner','-y','-i',inName,'-i','text.png',
-    '-filter_complex','[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]','-map','[v]'];
+  const fps = Math.min(120, Math.max(1, parseFloat(info.fps) || 30));
+  const fade = st.fadeOut ? makeFadeMask(info.duration, fps, st) : null;
+  if (fade) await ffmpeg.writeFile('fade.raw', fade);
+  const graph = fade
+    ? `[1:v]format=rgba,split=2[t][ta];[ta]alphaextract[a];` +
+      `[2:v]scale=${info.width}:${info.height}:flags=neighbor,format=gray[m];` +
+      `[a][m]blend=all_mode=multiply:repeatlast=1[am];` +
+      `[t][am]alphamerge=repeatlast=1[ov];` +
+      `[0:v][ov]overlay=0:0:format=auto,format=yuv420p[v]`
+    : '[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]';
+  const args=['-hide_banner','-y','-i',inName,'-i','text.png'];
+  if (fade) args.push('-f','rawvideo','-pix_fmt','gray','-s','16x16','-r',String(fps),'-i','fade.raw');
+  args.push('-filter_complex',graph,'-map','[v]');
   if (info.hasAudio) args.push('-map','0:a','-c:a','aac','-b:a','160k','-ar','48000','-ac','2');
   args.push('-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p',
     '-movflags','+faststart','-t', info.duration.toFixed(3), 'out.mp4');
@@ -2007,6 +2100,7 @@ async function renderTextOne(file, st, text, pos){
   const data = await ffmpeg.readFile('out.mp4');
   try{await ffmpeg.deleteFile(inName);}catch(e){}
   try{await ffmpeg.deleteFile('text.png');}catch(e){}
+  try{await ffmpeg.deleteFile('fade.raw');}catch(e){}
   try{await ffmpeg.deleteFile('out.mp4');}catch(e){}
   return new Blob([data], {type:'video/mp4'});
 }
