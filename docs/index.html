@@ -621,6 +621,22 @@ async function kvSet(key, value){
     tx.onerror = () => reject(tx.error);
   });
 }
+async function kvDel(key){
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function isReloadNavigation(){
+  try {
+    const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav && nav.type) return nav.type === 'reload';
+  } catch (e) {}
+  return !!(performance.navigation && performance.navigation.type === 1);
+}
 function schedulePersist(){
   if (!hydrated) return;
   clearTimeout(persistTimer);
@@ -2787,11 +2803,28 @@ document.addEventListener('keydown', e => {
 
 // init
 (async () => {
-  try { await restoreSession(); }
-  catch (e) { console.warn('Could not restore session', e); }
+  // A confirmed refresh is a fresh start: wipe the saved workspace and open
+  // the current tool's upload page empty, instead of restoring the old work.
+  const reload = isReloadNavigation();
+  let storedRoute = '';
+  if (reload) {
+    try { const rec = await kvGet('session'); storedRoute = (rec && rec.route) || ''; }
+    catch (e) {}
+    try { await kvDel('session'); } catch (e) {}
+  } else {
+    try { await restoreSession(); }
+    catch (e) { console.warn('Could not restore session', e); }
+  }
   hydrated = true;
   const route = (location.hash.replace(/^#\//,'') || '').split('?')[0];
-  if (route) S.route = route;
+  if (reload) {
+    const tool = route === 'text' || route === 'endslate' ? route
+      : route ? 'home'
+      : storedRoute === 'text' || storedRoute === 'endslate' ? storedRoute : 'home';
+    S.route = tool;
+    const wanted = '#/' + tool;
+    if (location.hash !== wanted) history.replaceState(null, '', wanted);
+  } else if (route) S.route = route;
   render();
 })();
 </script>
