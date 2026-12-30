@@ -1017,6 +1017,7 @@ const TEXT_COLORS = ['#ffffff','#17171c','#3d74d9','#e4726b','#f2c14e'];
 function textPropsCard(){
   const st = S.text;
   const customText = !TEXT_COLORS.includes(st.color);
+  const fadeLocked = previewIndex() >= 0 && st.endslates.has(previewIndex());
   return '<div class="panel-card props-card">' +
     '<div class="panel-head"><span>Properties</span>' +
       '<button class="icon-btn" id="keysToggle" title="Keyboard shortcuts" style="margin-left:auto">' +
@@ -1044,7 +1045,7 @@ function textPropsCard(){
       [['top','Top'],['center','Center'],['bottom','Bottom']].map(([p,lbl]) =>
         '<button class="chip' + (posFor(previewIndex())===p?' active':'') + '" data-pos="' + p + '">' + lbl + '</button>').join('') +
     '</div></div>' +
-    '<div class="prop">' +
+    '<div class="prop" id="fadeProp"' + (fadeLocked?' style="display:none"':'') + '>' +
       '<div class="fade-head"><span class="fade-title">Fade out</span>' +
         '<button class="switch' + (st.fadeOut?' on':'') + '" id="fadeToggle" role="switch" aria-checked="' + (st.fadeOut?'true':'false') + '" aria-label="Fade out"><span></span></button>' +
       '</div>' +
@@ -1109,8 +1110,9 @@ function sizeName(v){ return v < 34 ? 'Small' : v < 67 ? 'Medium' : 'Large'; }
 // back from the video end, and the fade is clamped to finish before the end
 // slate begins.
 const FADE_SECS = 0.5;
-function fadeWindow(st, duration){
-  if (!st.fadeOut) return null;
+function fadeWindow(st, duration, fadeOn){
+  if (fadeOn == null) fadeOn = st.fadeOut;
+  if (!fadeOn) return null;
   const want = FADE_SECS;
   const at = Math.max(0, +st.fadeStart || 0);
   const overlap = Math.max(0, +S.endslate.overlap || 0);
@@ -1118,8 +1120,8 @@ function fadeWindow(st, duration){
   const start = Math.max(0, end - want);
   return { start, end, dur: end - start };
 }
-function fadeOpacity(t, st, duration){
-  const f = fadeWindow(st, duration);
+function fadeOpacity(t, st, duration, fadeOn){
+  const f = fadeWindow(st, duration, fadeOn);
   if (!f) return 1;
   if (f.end <= 0) return 0;
   if (t <= f.start) return 1;
@@ -1518,6 +1520,7 @@ function bindFlow(kind){
         b.classList.toggle('on', on);
         b.setAttribute('aria-checked', on ? 'true' : 'false');
         syncPreviewEndslate();
+        syncFadeUI();
         schedulePersist();
       }));
       document.querySelectorAll('.hook-input').forEach(inp => {
@@ -1662,6 +1665,14 @@ function syncPosUI(){
   });
   const hint = $('posHint');
   if (hint) hint.textContent = st.selRows.size > 1 ? st.selRows.size + ' videos selected' : 'selected video';
+  syncFadeUI();
+}
+// Fade out only exists for videos that do not have Add endslate toggled on.
+function syncFadeUI(){
+  const p = $('fadeProp');
+  if (!p) return;
+  const idx = previewIndex();
+  p.style.display = idx >= 0 && S.text.endslates.has(idx) ? 'none' : '';
 }
 function updateRowSelectionUI(){
   const st = S.text;
@@ -2020,7 +2031,9 @@ function updatePreviewFade(){
   const el = $('previewText'), vid = $('previewVid');
   if (!el || !vid) return;
   const dur = isFinite(vid.duration) ? vid.duration : 0;
-  el.style.opacity = dur > 0 ? fadeOpacity(vid.currentTime, st, dur).toFixed(3) : '1';
+  const idx = previewIndex();
+  const fadeOn = st.fadeOut && idx >= 0 && !st.endslates.has(idx);
+  el.style.opacity = dur > 0 ? fadeOpacity(vid.currentTime, st, dur, fadeOn).toFixed(3) : '1';
 }
 window.addEventListener('resize', () => { if ($('previewStage')) fitPreview(); });
 
@@ -2396,17 +2409,17 @@ async function makeTextPNG(w, h, o){
 }
 // One byte per frame drives the text layer's alpha. It is scaled up by
 // ffmpeg, so the mask stays tiny even for long videos.
-function makeFadeMask(duration, fps, st){
+function makeFadeMask(duration, fps, st, fadeOn){
   const count = Math.max(1, Math.ceil(duration * fps) + 1);
   const px = 16, frame = px * px;
   const data = new Uint8Array(count * frame);
   for (let i = 0; i < count; i++) {
-    const a = Math.round(fadeOpacity(i / fps, st, duration) * 255);
+    const a = Math.round(fadeOpacity(i / fps, st, duration, fadeOn) * 255);
     data.fill(a, i * frame, (i + 1) * frame);
   }
   return data;
 }
-async function renderTextOne(file, st, text, pos){
+async function renderTextOne(file, st, text, pos, fadeOn){
   st = Object.assign({}, st, {pos: pos || st.pos});
   await loadEngine();
   const ext=(file.name.match(/\.[a-z0-9]+$/i)||['.mp4'])[0].toLowerCase();
@@ -2418,7 +2431,8 @@ async function renderTextOne(file, st, text, pos){
   const png = await makeTextPNG(info.width, info.height, Object.assign({}, st, {text}));
   await ffmpeg.writeFile('text.png', png);
   const fps = Math.min(120, Math.max(1, parseFloat(info.fps) || 30));
-  const fade = st.fadeOut ? makeFadeMask(info.duration, fps, st) : null;
+  const useFade = fadeOn == null ? st.fadeOut : fadeOn;
+  const fade = useFade ? makeFadeMask(info.duration, fps, st, true) : null;
   if (fade) await ffmpeg.writeFile('fade.raw', fade);
   const graph = fade
     ? `[1:v]format=rgba,split=2[t][ta];[ta]alphaextract[a];` +
@@ -2496,8 +2510,9 @@ async function startJob(kind){
       if (kind === 'endslate') {
         blob = await renderEndslateOne(files[i], st);
       } else {
-        blob = await renderTextOne(files[i], st, st.hooks[pairs[i].i], posFor(pairs[i].i));
-        if (st.endslates.has(pairs[i].i)) {
+        const addEnd = st.endslates.has(pairs[i].i);
+        blob = await renderTextOne(files[i], st, st.hooks[pairs[i].i], posFor(pairs[i].i), st.fadeOut && !addEnd);
+        if (addEnd) {
           const base = files[i].name.replace(/\.[^.]+$/, '');
           blob = await renderEndslateOne(new File([blob], base + '-text.mp4', {type:'video/mp4'}), S.endslate);
         }
