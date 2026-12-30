@@ -196,6 +196,13 @@ body.flow-lock #app > .card{max-height:100%; overflow-y:auto}
 .row-del{width:27px; height:27px; border-radius:8px; border:1.5px solid transparent; background:transparent; display:grid; place-items:center; cursor:pointer; color:#a0a0aa; padding:0; flex-shrink:0; transition:color .14s, border-color .14s, background .14s}
 .row-del:hover{color:#c94747; border-color:#f0c9c9; background:#fff2f2}
 .row-del svg{width:14px; height:14px}
+.row-end{display:inline-flex; align-items:center; gap:6px; border:0; background:transparent; padding:2px 0; margin:0; font:inherit; font-size:11px; font-weight:700; color:var(--muted); cursor:pointer; white-space:nowrap; flex-shrink:0; transition:color .14s}
+.row-end:hover{color:var(--brand-ink)}
+.mini-switch{width:26px; height:15px; border-radius:99px; background:#cfd3d1; position:relative; transition:background .15s; flex-shrink:0}
+.mini-switch::after{content:""; position:absolute; top:2px; left:2px; width:11px; height:11px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.22); transition:transform .15s}
+.row-end.on{color:var(--brand-ink)}
+.row-end.on .mini-switch{background:var(--brand)}
+.row-end.on .mini-switch::after{transform:translateX(11px)}
 .pos-mini.on{border-color:var(--brand); color:var(--brand-ink); background:var(--brand-soft)}
 .swatch.sel{outline:3px solid var(--brand); outline-offset:2px}
 .out-line{display:flex; justify-content:space-between; font-size:13px; padding:6px 0}
@@ -204,6 +211,8 @@ body.flow-lock #app > .card{max-height:100%; overflow-y:auto}
 .preview-box{position:relative; border-radius:20px; overflow:hidden; background:#000; display:flex; align-items:center; justify-content:center}
 .preview-stage{position:relative; line-height:0; box-shadow:0 0 0 1px rgba(255,255,255,.06)}
 .preview-stage video{display:block; width:100%; height:100%}
+.preview-stage .preview-end{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; pointer-events:none}
+.preview-stage .preview-end.show{display:block}
 .preview-box .ph{color:#6f6f7a; font-size:13px; display:flex; flex-direction:column; align-items:center; gap:10px}
 .preview-box .ph svg{width:30px;height:30px}
 .preview-text{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 8%; pointer-events:none; overflow:hidden; line-height:1.25; font-weight:800}
@@ -567,7 +576,7 @@ const S = {
   activeJob: null,
   outputs: [],
   endslate: {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null},
-  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeSecs:0.5, fadeStart:2, lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
+  text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeStart:2, endslates:new Set(), lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
   keysOpen: false,
 };
 
@@ -636,7 +645,8 @@ async function persistSession(){
         style: tx.style, weight: tx.weight, weightTouched: tx.weightTouched,
         size: tx.size, pos: tx.pos, defaultPos: tx.defaultPos,
         positions: tx.positions, color: tx.color,
-        fadeOut: tx.fadeOut, fadeSecs: tx.fadeSecs, fadeStart: tx.fadeStart,
+        fadeOut: tx.fadeOut, fadeStart: tx.fadeStart,
+        endslates: [...(tx.endslates || [])],
         step: tx.step === 2 ? 1 : tx.step,
         selRows: [...tx.selRows], anchor: tx.anchor,
         previewIdx: tx.previewIdx, focusIdx: tx.focusIdx,
@@ -671,7 +681,17 @@ async function restoreSession(){
   const videos = rec.videos || {};
   S.endslate.files = (videos.endslate || []).map(fileOf);
   S.text.files = (videos.text || []).map(fileOf);
-  S.endslate.custom = videos.custom ? fileOf(videos.custom) : null;
+  if (videos.custom) {
+    const c = videos.custom;
+    if (c instanceof Blob) {
+      const ext = (c.name.match(/\.[a-z0-9]+$/i) || ['.webm'])[0].toLowerCase();
+      let data = null;
+      try { data = await c.arrayBuffer(); } catch(e){}
+      S.endslate.custom = data ? {name:c.name, ext, data, dur:0, hasAudio:false} : null;
+    } else if (c.data) {
+      S.endslate.custom = {name:c.name || 'endslate' + (c.ext || '.webm'), ext:c.ext || '.webm', data:c.data, dur:0, hasAudio:false};
+    } else S.endslate.custom = null;
+  } else S.endslate.custom = null;
   const es = rec.settings && rec.settings.endslate || {};
   const tx = rec.settings && rec.settings.text || {};
   Object.assign(S.endslate, {
@@ -686,8 +706,8 @@ async function restoreSession(){
     defaultPos: tx.defaultPos || 'center', positions: tx.positions || {},
     color: tx.color || '#ffffff',
     fadeOut: !!tx.fadeOut,
-    fadeSecs: Math.min(0.5, Math.max(0.25, +tx.fadeSecs || 0.5)),
     fadeStart: Math.min(5, Math.max(1.25, +tx.fadeStart || 2)),
+    endslates: new Set((tx.endslates || []).filter(n => Number.isInteger(n) && n >= 0 && n < S.text.files.length)),
     step: tx.step || 0,
     selRows: new Set(tx.selRows || [0]), anchor: tx.anchor || 0,
     previewIdx: tx.previewIdx || 0, focusIdx: tx.focusIdx || 0,
@@ -950,9 +970,14 @@ function hookMapHTML(){
             '<button class="pos-mini' + (posFor(i)===p?' on':'') + '" data-posrow="' + i + '" data-posval="' + p + '" title="Text ' + p + '">' + ic(icn) + '</button>').join('') +
         '</span>' +
       '</span>' +
-      '<span style="display:flex; align-items:center; gap:5px; margin-top:6px">' +
-        '<span class="size">#' + (i+1) + '</span>' +
-        '<button class="row-del" data-delrow="' + i + '" title="Remove video" aria-label="Remove ' + esc(f.name) + '">' + ic('trash') + '</button>' +
+      '<span style="display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between; align-self:stretch; gap:8px; margin-top:6px; flex-shrink:0">' +
+        '<span style="display:flex; align-items:center; gap:5px">' +
+          '<span class="size">#' + (i+1) + '</span>' +
+          '<button class="row-del" data-delrow="' + i + '" title="Remove video" aria-label="Remove ' + esc(f.name) + '">' + ic('trash') + '</button>' +
+        '</span>' +
+        '<button class="row-end' + (st.endslates.has(i)?' on':'') + '" data-endrow="' + i + '" role="switch" aria-checked="' + (st.endslates.has(i)?'true':'false') + '" title="Add endslate to this video" aria-label="Add endslate to ' + esc(f.name) + '">' +
+          '<span>Add endslate</span><span class="mini-switch"></span>' +
+        '</button>' +
       '</span></div>';
   }).join('');
   const missing = st.files.filter((f,i) => !(st.hooks[i]||'').trim()).length;
@@ -974,6 +999,7 @@ function textPreviewCard(){
           '<video id="previewVid" muted loop playsinline></video>' +
           '<div class="preview-shade" id="previewShade"></div>' +
           '<div class="preview-text" id="previewText"></div>' +
+          '<video id="previewEnd" class="preview-end" muted playsinline preload="auto"></video>' +
         '</div>' +
         '<div class="ph hidden" id="previewPh">' + ic('film') + '<span>Select a video to preview</span></div>' +
       '</div>' +
@@ -1024,13 +1050,10 @@ function textPropsCard(){
       '</div>' +
       (st.fadeOut ?
         '<div class="fade-body">' +
-          '<div class="range-line"><span>Fade duration</span><b id="fadeLabel">' + st.fadeSecs.toFixed(2) + 's</b></div>' +
-          '<div class="size-row"><input type="range" class="slider-input" id="fadeRange" min="0.25" max="0.5" step="0.05" value="' + st.fadeSecs + '">' +
-            '<input type="number" class="num-input" id="fadeNum" min="0.25" max="0.5" step="0.05" value="' + st.fadeSecs + '" aria-label="Fade duration in seconds"></div>' +
           '<div class="range-line"><span>Starts before end</span><b id="fadeStartLabel">' + st.fadeStart.toFixed(2) + 's</b></div>' +
           '<div class="size-row"><input type="range" class="slider-input" id="fadeStartRange" min="1.25" max="5" step="0.25" value="' + st.fadeStart + '">' +
             '<input type="number" class="num-input" id="fadeStartNum" min="1.25" max="5" step="0.25" value="' + st.fadeStart + '" aria-label="Fade start in seconds before end"></div>' +
-          '<p class="fade-note">Duration = fade speed. Start = when it begins. It always finishes before the end slate.</p>' +
+          '<p class="fade-note">The fade lasts 0.5s and always finishes before the end slate.</p>' +
         '</div>' : '') +
     '</div>' +
   '</div>';
@@ -1082,12 +1105,13 @@ function keysBarHTML(){
   '</div>';
 }
 function sizeName(v){ return v < 34 ? 'Small' : v < 67 ? 'Medium' : 'Large'; }
-// "When" is when the fade starts, measured back from the video end.
-// "Duration" is how long the ease-out lasts. They are independent, and the
-// fade is clamped to finish before the end slate begins.
+// The fade has a fixed 0.5s ease-out. fadeStart sets when it begins, measured
+// back from the video end, and the fade is clamped to finish before the end
+// slate begins.
+const FADE_SECS = 0.5;
 function fadeWindow(st, duration){
   if (!st.fadeOut) return null;
-  const want = Math.max(0, +st.fadeSecs || 0);
+  const want = FADE_SECS;
   const at = Math.max(0, +st.fadeStart || 0);
   const overlap = Math.max(0, +S.endslate.overlap || 0);
   const end = Math.max(0, Math.min(duration - at, duration - overlap));
@@ -1281,6 +1305,7 @@ function removeVideoAt(kind, i){
     const remap = n => n > i ? n - 1 : n;
     const kept = [...st.selRows].filter(n => n !== i).map(remap);
     st.selRows = new Set(kept.length ? kept : (st.files.length ? [Math.min(i, st.files.length - 1)] : []));
+    st.endslates = new Set([...st.endslates].filter(n => n !== i).map(remap));
     if (st.previewIdx >= st.files.length) st.previewIdx = Math.max(0, st.files.length - 1);
     else if (st.previewIdx > i) st.previewIdx--;
     if (st.focusIdx >= st.files.length) st.focusIdx = Math.max(0, st.files.length - 1);
@@ -1395,6 +1420,7 @@ function bindFlow(kind){
       st.sel = new Set(files.map((_,i)=>i));
       if (kind === 'text') {
         st.positions = {}; st.selRows = new Set([0]); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0;
+        st.endslates = new Set();
         syncHooksToVideos(st);
       }
       render();
@@ -1481,8 +1507,18 @@ function bindFlow(kind){
       });
     } else {
       document.querySelectorAll('.map-row').forEach(r => r.addEventListener('click', e => {
-        if (e.target.closest('.hook-input') || e.target.closest('.pos-mini') || e.target.closest('.row-del')) return;
+        if (e.target.closest('.hook-input') || e.target.closest('.pos-mini') || e.target.closest('.row-del') || e.target.closest('.row-end')) return;
         selectRow(+r.dataset.row, e);
+      }));
+      document.querySelectorAll('[data-endrow]').forEach(b => b.addEventListener('click', e => {
+        e.stopPropagation();
+        const i = +b.dataset.endrow;
+        if (st.endslates.has(i)) st.endslates.delete(i); else st.endslates.add(i);
+        const on = st.endslates.has(i);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        syncPreviewEndslate();
+        schedulePersist();
       }));
       document.querySelectorAll('.hook-input').forEach(inp => {
         inp.addEventListener('focus', e => {
@@ -1554,21 +1590,6 @@ function bindFlow(kind){
       });
       const fadeToggle = $('fadeToggle');
       if (fadeToggle) fadeToggle.onclick = () => { st.fadeOut = !st.fadeOut; render(); };
-      const setFade = v => {
-        const n = Math.min(0.5, Math.max(0.25, Math.round((+v || 0.5) * 100) / 100));
-        st.fadeSecs = n;
-        const fr = $('fadeRange'), fn = $('fadeNum'), fl = $('fadeLabel');
-        if (fr) fr.value = n;
-        if (fn && document.activeElement !== fn) fn.value = n;
-        if (fl) fl.textContent = n.toFixed(2) + 's';
-        updatePreviewFade(); schedulePersist();
-      };
-      const fadeRange = $('fadeRange'), fadeNum = $('fadeNum');
-      if (fadeRange) fadeRange.addEventListener('input', e => setFade(e.target.value));
-      if (fadeNum) {
-        fadeNum.addEventListener('input', e => { if (e.target.value !== '') setFade(e.target.value); });
-        fadeNum.addEventListener('blur', () => setFade(st.fadeSecs));
-      }
       const setFadeStart = v => {
         const n = Math.min(5, Math.max(1.25, Math.round((+v || 2) * 4) / 4));
         st.fadeStart = n;
@@ -1603,7 +1624,7 @@ function bindFlow(kind){
     const again = $('againBtn');
     if (again) again.onclick = () => {
       st.step = 0; st.files = []; st.sel = new Set(); st.lastJob = null;
-      if (kind === 'text') { st.positions = {}; st.selRows = new Set([0]); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0; if (st.previewUrl) { URL.revokeObjectURL(st.previewUrl); st.previewUrl = null; } }
+      if (kind === 'text') { st.positions = {}; st.selRows = new Set([0]); st.endslates = new Set(); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0; if (st.previewUrl) { URL.revokeObjectURL(st.previewUrl); st.previewUrl = null; } }
       render();
     };
     document.querySelectorAll('[data-done-preview]').forEach(b => b.onclick = () => {
@@ -1683,45 +1704,204 @@ function fmtTime(s){
   s = Math.max(0, Math.round(s || 0));
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
+// The preview plays the same timeline the export produces for a clip with
+// "Add endslate" on: the source runs first, the endslate overlaps its last
+// `overlap` seconds, then holds through its own tail.
+let previewEndUrl = null, previewEndCustomRef = null, previewEndDur = 0, previewTail = false, previewPlayIntent = true;
+function previewEndslateActive(){
+  const st = S.text, idx = previewIndex();
+  return !!(idx >= 0 && st.endslates && st.endslates.has(idx));
+}
+function previewEndslateSrc(){
+  const c = S.endslate.esType === 'custom' ? S.endslate.custom : null;
+  if (!c) return 'endslate.webm';
+  if (previewEndCustomRef !== c || !previewEndUrl) {
+    if (previewEndUrl) { try { URL.revokeObjectURL(previewEndUrl); } catch(e){} }
+    let blob;
+    if (c instanceof Blob) blob = c;
+    else {
+      const data = c.data;
+      const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : (data && data.buffer ? data : null);
+      blob = new Blob(bytes ? [bytes] : [], { type: c.ext === '.webm' ? 'video/webm' : 'video/mp4' });
+    }
+    previewEndUrl = URL.createObjectURL(blob);
+    previewEndCustomRef = c;
+  }
+  return previewEndUrl;
+}
+function previewDurations(){
+  const vid = $('previewVid'), endV = $('previewEnd');
+  const dur = vid && isFinite(vid.duration) ? vid.duration : 0;
+  const wants = previewEndslateActive();
+  const esDur = wants && previewEndDur > 0 ? previewEndDur : 0;
+  const overlap = Math.max(0, +S.endslate.overlap || 0);
+  const start = Math.max(0, dur - overlap);
+  const hasEnd = dur > 0 && esDur > 0;
+  return { dur, start, esDur, hasEnd, total: hasEnd ? start + esDur : dur };
+}
+function previewIsPlaying(){
+  const vid = $('previewVid'), endV = $('previewEnd');
+  if (!vid) return false;
+  if (previewTail && endV) return !endV.paused && !endV.ended;
+  return !vid.paused && !vid.ended;
+}
+function previewPosition(){
+  const vid = $('previewVid'), endV = $('previewEnd');
+  if (!vid) return 0;
+  const d = previewDurations();
+  if (d.hasEnd && previewTail && endV) return Math.max(0, Math.min(d.total, d.start + (endV.currentTime || 0)));
+  return Math.max(0, Math.min(d.total, vid.currentTime || 0));
+}
 function updatePreviewControls(){
   const vid = $('previewVid'), seek = $('previewSeek');
   const time = $('previewTime'), play = $('previewPlay'), mute = $('previewMute');
   if (!vid || !seek || !time) return;
-  const dur = isFinite(vid.duration) ? vid.duration : 0;
-  if (dur > 0) seek.value = Math.round((vid.currentTime / dur) * 1000);
-  time.textContent = fmtTime(vid.currentTime) + ' / ' + fmtTime(dur);
-  if (play) play.innerHTML = ic(vid.paused ? 'play' : 'pause');
+  const d = previewDurations();
+  const pos = previewPosition();
+  if (d.total > 0) seek.value = Math.round((Math.min(pos, d.total) / d.total) * 1000);
+  time.textContent = fmtTime(pos) + ' / ' + fmtTime(d.total);
+  if (play) play.innerHTML = ic(previewIsPlaying() ? 'pause' : 'play');
   if (mute) {
     mute.innerHTML = ic(vid.muted ? 'volumeX' : 'volume');
     mute.title = vid.muted ? 'Unmute' : 'Mute';
   }
 }
+function syncPreviewEndOverlay(){
+  const vid = $('previewVid'), endV = $('previewEnd');
+  if (!vid || !endV) return;
+  const d = previewDurations();
+  if (!d.hasEnd || previewTail) return;
+  const t = vid.currentTime || 0;
+  endV.muted = vid.muted;
+  if (t >= d.start - 0.001) {
+    endV.classList.add('show');
+    const target = Math.max(0, Math.min(d.esDur, t - d.start));
+    if (endV.readyState > 0 && !endV.seeking && Math.abs((endV.currentTime || 0) - target) > 0.3) {
+      try { endV.currentTime = target; } catch(e){}
+    }
+    if (!vid.paused && !vid.ended && endV.paused && !endV.ended) endV.play().catch(()=>{});
+  } else {
+    endV.classList.remove('show');
+    if (!endV.paused) endV.pause();
+    if (endV.currentTime > 0.05) { try { endV.currentTime = 0; } catch(e){} }
+  }
+}
+function previewLoopRestart(){
+  const vid = $('previewVid'), endV = $('previewEnd');
+  previewTail = false;
+  if (endV) {
+    endV.classList.remove('show');
+    if (!endV.paused) endV.pause();
+    try { endV.currentTime = 0; } catch(e){}
+  }
+  if (!vid) return;
+  previewPlayIntent = true;
+  try { vid.currentTime = 0; } catch(e){}
+  vid.play().catch(()=>{});
+  updatePreviewFade(); updatePreviewControls();
+}
+function previewSourceEnded(){
+  const vid = $('previewVid'), endV = $('previewEnd');
+  if (!vid || !endV) return;
+  const d = previewDurations();
+  if (!d.hasEnd) return;
+  previewTail = true;
+  endV.classList.add('show');
+  endV.muted = vid.muted;
+  if (endV.ended) { previewLoopRestart(); return; }
+  if (previewPlayIntent) endV.play().catch(()=>{});
+  updatePreviewFade(); updatePreviewControls();
+}
+// Keeps the preview in sync when a row's endslate toggle, the clip, or the
+// endslate duration changes.
+function syncPreviewEndslate(){
+  const vid = $('previewVid'), endV = $('previewEnd');
+  if (!vid || !endV) return;
+  const d = previewDurations();
+  vid.loop = !d.hasEnd;
+  if (!d.hasEnd) {
+    const wasTail = previewTail;
+    previewTail = false;
+    endV.classList.remove('show');
+    if (!endV.paused) endV.pause();
+    if (wasTail) {
+      try { vid.currentTime = 0; } catch(e){}
+      if (previewPlayIntent) vid.play().catch(()=>{});
+    }
+  }
+  updatePreviewFade();
+  updatePreviewControls();
+}
 function bindPreviewControls(){
   const vid = $('previewVid'), seek = $('previewSeek');
   const play = $('previewPlay'), mute = $('previewMute');
+  const endV = $('previewEnd');
   if (!vid || !seek) return;
   if (play) play.onclick = () => {
-    if (vid.paused) vid.play().catch(()=>{}); else vid.pause();
+    const playing = previewIsPlaying();
+    previewPlayIntent = !playing;
+    if (playing) {
+      vid.pause();
+      if (endV) endV.pause();
+    } else if (previewTail && endV) {
+      if (endV.ended) previewLoopRestart();
+      else endV.play().catch(()=>{});
+    } else {
+      vid.play().catch(()=>{});
+    }
     updatePreviewControls();
   };
   if (mute) mute.onclick = () => {
     vid.muted = !vid.muted;
-    if (!vid.muted) vid.play().catch(()=>{});
+    if (endV) endV.muted = vid.muted;
+    if (!vid.muted) {
+      if (previewTail && endV) { if (endV.ended) previewLoopRestart(); else endV.play().catch(()=>{}); }
+      else vid.play().catch(()=>{});
+    }
     updatePreviewControls();
   };
-  seek.addEventListener('input', e => {
-    const dur = isFinite(vid.duration) ? vid.duration : 0;
-    if (dur > 0) vid.currentTime = (Math.max(0, Math.min(1000, +e.target.value)) / 1000) * dur;
+  seek.oninput = e => {
+    const d = previewDurations();
+    if (!(d.total > 0)) return;
+    const t = (Math.max(0, Math.min(1000, +e.target.value)) / 1000) * d.total;
+    if (d.hasEnd && endV && t >= d.dur) {
+      previewTail = true;
+      if (!vid.paused) vid.pause();
+      try { vid.currentTime = Math.max(0, d.dur - 0.001); } catch(e){}
+      endV.classList.add('show');
+      endV.muted = vid.muted;
+      try { endV.currentTime = Math.max(0, Math.min(d.esDur - 0.02, t - d.start)); } catch(e){}
+      if (previewPlayIntent) { if (endV.ended) previewLoopRestart(); else endV.play().catch(()=>{}); }
+      else if (!endV.paused) endV.pause();
+    } else {
+      previewTail = false;
+      if (endV) {
+        if (!endV.paused) endV.pause();
+        endV.classList.remove('show');
+        try { endV.currentTime = 0; } catch(e){}
+      }
+      try { vid.currentTime = Math.min(t, Math.max(0, d.dur - 0.001)); } catch(e){}
+      if (previewPlayIntent) {
+        vid.play().catch(()=>{});
+        if (d.hasEnd && endV && t >= d.start) {
+          endV.classList.add('show');
+          endV.muted = vid.muted;
+          try { endV.currentTime = Math.max(0, t - d.start); } catch(e){}
+          endV.play().catch(()=>{});
+        }
+      }
+    }
     updatePreviewFade();
     updatePreviewControls();
-  });
-  vid.addEventListener('play', updatePreviewControls);
-  vid.addEventListener('pause', updatePreviewControls);
+  };
+  vid.onplay = () => updatePreviewControls();
+  vid.onpause = () => { if (!previewTail) updatePreviewControls(); };
   updatePreviewControls();
 }
 function setupPreviewVideo(){
   const st = S.text;
   const vid = $('previewVid'), stage = $('previewStage'), ph = $('previewPh');
+  const endV = $('previewEnd');
   if (!vid) return;
   bindPreviewControls();
   sizePreviewBox();
@@ -1732,13 +1912,46 @@ function setupPreviewVideo(){
   ['previewPlay','previewSeek','previewMute'].forEach(id => { const el = $(id); if (el) el.disabled = !file; });
   if (!file) { stage.classList.add('hidden'); ph.classList.remove('hidden'); sizePreviewBox(); return; }
   stage.classList.remove('hidden'); ph.classList.add('hidden');
+  previewTail = false;
+  previewPlayIntent = true;
+  if (endV) {
+    const esSrc = previewEndslateSrc();
+    if (endV.dataset.src !== esSrc) {
+      endV.dataset.src = esSrc;
+      previewEndDur = 0;
+      endV.src = esSrc;
+      endV.load();
+    }
+    endV.muted = true;
+    endV.classList.remove('show');
+    if (!endV.paused) endV.pause();
+    try { endV.currentTime = 0; } catch(e){}
+    endV.onloadedmetadata = () => {
+      previewEndDur = isFinite(endV.duration) ? endV.duration : 0;
+      syncPreviewEndslate();
+    };
+    endV.onended = () => {
+      if (!previewTail) return;
+      if (previewPlayIntent) previewLoopRestart();
+      else updatePreviewControls();
+    };
+    endV.onplay = () => { if (previewTail) updatePreviewControls(); };
+    endV.onpause = () => { if (previewTail && !endV.ended) updatePreviewControls(); };
+    if (endV.readyState >= 1 && !previewEndDur) previewEndDur = isFinite(endV.duration) ? endV.duration : 0;
+  }
   if (st.previewUrl) URL.revokeObjectURL(st.previewUrl);
   st.previewUrl = URL.createObjectURL(file);
+  vid.loop = true;
   vid.src = st.previewUrl;
-  vid.onloadedmetadata = () => { fitPreview(); updatePreviewControls(); };
-  vid.ontimeupdate = () => { updatePreviewFade(); updatePreviewControls(); };
-  vid.onseeked = () => { updatePreviewFade(); updatePreviewControls(); };
+  vid.onloadedmetadata = () => { fitPreview(); syncPreviewEndslate(); };
+  vid.ontimeupdate = () => {
+    if (!previewTail) syncPreviewEndOverlay();
+    updatePreviewFade(); updatePreviewControls();
+  };
+  vid.onseeked = () => { if (!previewTail) syncPreviewEndOverlay(); updatePreviewFade(); updatePreviewControls(); };
+  vid.onended = () => { previewSourceEnded(); };
   vid.play().catch(()=>{});
+  updatePreviewControls();
 }
 // The preview frame defaults to 9:16 and adapts to the clip's own ratio, so
 // landscape videos are never letterboxed with blank bars above and below.
@@ -2279,7 +2492,16 @@ async function startJob(kind){
     updateProgressUI(job, 0);
     progressCb = p => updateProgressUI(job, p);
     try {
-      const blob = kind==='endslate' ? await renderEndslateOne(files[i], st) : await renderTextOne(files[i], st, st.hooks[pairs[i].i], posFor(pairs[i].i));
+      let blob;
+      if (kind === 'endslate') {
+        blob = await renderEndslateOne(files[i], st);
+      } else {
+        blob = await renderTextOne(files[i], st, st.hooks[pairs[i].i], posFor(pairs[i].i));
+        if (st.endslates.has(pairs[i].i)) {
+          const base = files[i].name.replace(/\.[^.]+$/, '');
+          blob = await renderEndslateOne(new File([blob], base + '-text.mp4', {type:'video/mp4'}), S.endslate);
+        }
+      }
       if (job.cancel) break;
       const url=URL.createObjectURL(blob);
       const base=files[i].name.replace(/\.[^.]+$/,'');
