@@ -98,7 +98,7 @@ svg{display:block}
 .tile h3{margin:auto 0 4px; font-size:18px; font-weight:800; letter-spacing:-.01em}
 .tile p{font-size:12.5px; font-weight:500; color:rgba(255,255,255,.88); line-height:1.45}
 .tile .soon{position:absolute; top:16px; right:16px; background:rgba(255,255,255,.24); color:#fff; font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:5px 10px; border-radius:999px}
-.t-end{background:#5e6eac}.t-text{background:#80a59e}.t-clone{background:#f19e58}.t-gen{background:#d7889d}.t-bgm{background:#4b93a8}
+.t-end{background:#5e6eac}.t-text{background:#80a59e}.t-short{background:#c47f3e}.t-clone{background:#f19e58}.t-gen{background:#d7889d}.t-bgm{background:#4b93a8}
 .empty-grid{grid-column:1/-1; text-align:center; color:var(--muted); padding:44px 0; font-size:14px}
 .privacy-note{display:flex; align-items:center; gap:10px; justify-content:center; color:var(--muted); font-size:12.5px; margin-top:30px}
 .privacy-note svg{width:15px;height:15px}
@@ -526,7 +526,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .vrow:focus-v
 'use strict';
 /* ============================================================
    Rawkit web app — all video work happens on this device.
-   Two working tools: Add Endslate, Add Text.
+   Working tools: Add Endslate, Add Text, Video Shortener.
    ============================================================ */
 
 // ---------------- icons ----------------
@@ -561,6 +561,7 @@ const ICONS = {
   posMid:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 12h10" stroke-width="3"/>',
   posBot:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 16h10" stroke-width="3"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
+  scissors:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/>',
 };
 function ic(name, cls){
   return '<svg class="' + (cls||'ic') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name]||'') + '</svg>';
@@ -583,6 +584,7 @@ const S = {
   outputs: [],
   endslate: {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null},
   text: {step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0, srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600, weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{}, color:'#ffffff', fadeOut:false, fadeStart:2, endslates:new Set(), lastJob:null, previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0},
+  shorten: {step:0, files:[], sel:new Set(), duration:0, target:10, probing:false, probeToken:0, segments:[], lastJob:null},
   keysOpen: false,
 };
 
@@ -654,13 +656,14 @@ function schedulePersist(){
 async function persistSession(){
   if (!hydrated) return;
   S.outputs.forEach(o => { if (!o.id) o.id = uid(); });
-  const es = S.endslate, tx = S.text;
+  const es = S.endslate, tx = S.text, sh = S.shorten;
   const rec = {
     version: 1,
     savedAt: Date.now(),
-    videos: { endslate: es.files, text: tx.files, custom: es.custom || null },
+    videos: { endslate: es.files, text: tx.files, shorten: sh.files, custom: es.custom || null },
     settings: {
       endslate: { esType: es.esType, overlap: es.overlap, sel: [...es.sel], step: es.step === 2 ? 1 : es.step },
+      shorten: { step: sh.step === 2 ? 1 : sh.step, target: sh.target, duration: sh.duration },
       text: {
         srcMode: tx.srcMode, csvName: tx.csvName, pasteText: tx.pasteText,
         hooks: tx.hooks, hookSource: tx.hookSource, hookCycle: tx.hookCycle,
@@ -703,6 +706,7 @@ async function restoreSession(){
   const videos = rec.videos || {};
   S.endslate.files = (videos.endslate || []).map(fileOf);
   S.text.files = (videos.text || []).map(fileOf);
+  S.shorten.files = (videos.shorten || []).map(fileOf);
   if (videos.custom) {
     const c = videos.custom;
     if (c instanceof Blob) {
@@ -716,6 +720,11 @@ async function restoreSession(){
   } else S.endslate.custom = null;
   const es = rec.settings && rec.settings.endslate || {};
   const tx = rec.settings && rec.settings.text || {};
+  const sh = rec.settings && rec.settings.shorten || {};
+  Object.assign(S.shorten, {
+    step: sh.step || 0, target: sh.target || 10, duration: sh.duration || 0,
+    sel: new Set(S.shorten.files.map((_,i) => i)),
+  });
   Object.assign(S.endslate, {
     esType: es.esType || 'default', overlap: es.overlap != null ? es.overlap : 1.2,
     sel: new Set(es.sel || []), step: es.step || 0,
@@ -734,9 +743,10 @@ async function restoreSession(){
     selRows: new Set(tx.selRows || [0]), anchor: tx.anchor || 0,
     previewIdx: tx.previewIdx || 0, focusIdx: tx.focusIdx || 0,
   });
-  if (S.text.step === 2 || S.endslate.step === 2) {
+  if (S.text.step === 2 || S.endslate.step === 2 || S.shorten.step === 2) {
     if (S.text.step === 2) S.text.step = 1;
     if (S.endslate.step === 2) S.endslate.step = 1;
+    if (S.shorten.step === 2) S.shorten.step = 1;
   }
   const byId = new Map();
   S.outputs = (rec.outputs || []).filter(o => o && o.blob).map(o => {
@@ -750,7 +760,7 @@ async function restoreSession(){
     outputs: (j.outputIds || []).map(id => byId.get(id)).filter(Boolean),
     items: [], cancel: false, current: 0,
   }));
-  for (const kind of ['text', 'endslate']) {
+  for (const kind of ['text', 'endslate', 'shorten']) {
     const st = S[kind];
     if (st.step === 3) st.lastJob = S.jobs.find(j => j.kind === kind && j.outputs.length) || null;
     if (st.step === 3 && !st.lastJob) st.step = st.files.length ? 1 : 0;
@@ -761,6 +771,7 @@ async function restoreSession(){
 const TOOLS = [
   {id:'endslate', name:'Add Endslate', desc:'Add custom endslate to any video', icon:'wand', cls:'t-end', cat:'edit', works:true},
   {id:'text', name:'Add text', desc:'Add text on any video', icon:'type', cls:'t-text', cat:'edit', works:true},
+  {id:'shorten', name:'Video shortener', desc:'Turn long videos into short highlights', icon:'scissors', cls:'t-short', cat:'edit', works:true},
   {id:'clone', name:'Video clone', desc:'Clone any kind of video in one tap', icon:'image', cls:'t-clone', cat:'ai'},
   {id:'gen', name:'Video generator', desc:'Create video ads in a single click', icon:'trend', cls:'t-gen', cat:'ai'},
   {id:'bgm', name:'BGM adder', desc:'Add bgm in one click', icon:'music', cls:'t-bgm', cat:'edit'},
@@ -789,7 +800,7 @@ let leavePromptOpen = false;
 // "Leave site?" warning too. Custom modal text is not allowed here.
 window.addEventListener('beforeunload', e => {
   const busy = S.jobs.some(j => j.status === 'running');
-  if (!busy && !hasToolWork('text') && !hasToolWork('endslate')) return;
+  if (!busy && !hasToolWork('text') && !hasToolWork('endslate') && !hasToolWork('shorten')) return;
   e.preventDefault();
   e.returnValue = '';
 });
@@ -807,6 +818,7 @@ function openTool(kind){
   if (st.step === 3 || st.step === 2) {
     st.step = 0; st.files = []; st.sel = new Set(); st.lastJob = null;
     if (kind === 'text') { st.positions = {}; st.selRows = new Set([0]); st.anchor = 0; st.previewIdx = 0; st.focusIdx = 0; if (st.previewUrl) { URL.revokeObjectURL(st.previewUrl); st.previewUrl = null; } }
+    if (kind === 'shorten') { st.duration = 0; st.segments = []; st.probing = false; st.probeToken++; }
   }
   go(kind);
 }
@@ -828,7 +840,7 @@ window.addEventListener('hashchange', () => {
   }
   appNavHash = null;
   const from = S.route;
-  if ((from === 'text' || from === 'endslate') && to !== from && hasToolWork(from)) {
+  if ((from === 'text' || from === 'endslate' || from === 'shorten') && to !== from && hasToolWork(from)) {
     if (leavePromptOpen) {
       navGuard = true;
       location.hash = '#/' + from;
@@ -857,6 +869,7 @@ window.addEventListener('hashchange', () => {
 const ACCENTS = {
   endslate: { brand:'#5e6eac', ink:'#4c5c99', soft:'#e7ebf8', shadow:'rgba(94,110,172,.28)' },
   text:     { brand:'#80a59e', ink:'#44726b', soft:'#e4efed', shadow:'rgba(128,165,158,.36)' },
+  shorten:  { brand:'#c47f3e', ink:'#8a5a26', soft:'#f8ecdd', shadow:'rgba(196,127,62,.28)' },
 };
 function applyAccent(route){
   const a = ACCENTS[route] || ACCENTS.endslate;
@@ -866,7 +879,12 @@ function applyAccent(route){
   r.setProperty('--brand-soft', a.soft);
   r.setProperty('--brand-shadow', a.shadow);
 }
-const KIND_TINT = { endslate:['#e7ebf8','#4c5c99'], text:['#e4efed','#44726b'] };
+const KIND_TINT = {
+  endslate:['#e7ebf8','#4c5c99'], text:['#e4efed','#44726b'],
+  shorten:['#f8ecdd','#8a5a26'],
+};
+const KIND_LABEL = { endslate:'Add Endslate', text:'Add Text', shorten:'Video Shortener' };
+const KIND_ICON = { endslate:'wand', text:'type', shorten:'scissors' };
 
 let lastViewKey = null;
 function render(){
@@ -878,13 +896,14 @@ function render(){
   const listTops = sameView ? Array.from(document.querySelectorAll('.list-scroll'), el => el.scrollTop) : [];
   applyAccent(route);
   document.body.classList.toggle('text-wide', route === 'text');
-  document.body.classList.toggle('flow-lock', route === 'text' || route === 'endslate');
+  document.body.classList.toggle('flow-lock', route === 'text' || route === 'endslate' || route === 'shorten');
   document.querySelectorAll('#navLinks a, #mobileNav a').forEach(a =>
     a.classList.toggle('active', a.dataset.route === route || (route === 'home' && a.dataset.route === 'home')));
   const app = $('app');
   if (route === 'home') app.innerHTML = homeView();
   else if (route === 'endslate') app.innerHTML = flowView('endslate');
   else if (route === 'text') app.innerHTML = flowView('text');
+  else if (route === 'shorten') app.innerHTML = flowView('shorten');
   else if (route === 'progress') app.innerHTML = progressView();
   else if (route === 'downloads') app.innerHTML = downloadsView();
   else if (route === 'report') app.innerHTML = reportView();
@@ -946,6 +965,10 @@ const FLOW = {
     title:'Add Text', sub:'Add text to your videos in one tap',
     steps:['Upload','Settings','Processing','Done'],
   },
+  shorten: {
+    title:'Video Shortener', sub:'Turn a long video into a short highlight',
+    steps:['Upload','Settings','Processing','Done'],
+  },
 };
 function stepsHTML(kind){
   const st = S[kind];
@@ -977,9 +1000,10 @@ function flowView(kind){
 
 // ---- step 0: upload ----
 function dropCardHTML(kind){
+  const short = kind === 'shorten';
   return '<div class="card pad">' +
-    '<h3>Choose videos</h3>' +
-    '<p class="hint">Short clips and reels work best. Your videos never leave this device.</p>' +
+    '<h3>' + (short ? 'Choose a video' : 'Choose videos') + '</h3>' +
+    '<p class="hint">' + (short ? 'Up to 40 minutes. Your video never leaves this device.' : 'Short clips and reels work best. Your videos never leave this device.') + '</p>' +
     '<div class="drop" id="dropZone" style="margin-top:16px">' +
       '<div class="big">' + ic('upload') + '</div>' +
       '<b>Drop videos here</b>' +
@@ -994,6 +1018,7 @@ function dropCardHTML(kind){
 }
 function uploadStep(kind){
   const st = S[kind];
+  if (kind === 'shorten') return shortUploadStep();
   let right = '';
   if (kind === 'endslate') {
     const defSel = st.esType === 'default', cusSel = st.esType === 'custom';
@@ -1035,6 +1060,250 @@ function uploadStep(kind){
   return '<div class="flow-grid">' + dropCardHTML(kind) + '<div>' + right +
     '<div class="flow-actions"><button class="btn primary" id="continueBtn">Continue ' + ic('arrowUR') + '</button></div>' +
     '</div></div>';
+}
+
+// ---- Video Shortener -------------------------------------------------
+const SHORT_MAX_SECONDS = 40 * 60;
+function shortDurationError(d){
+  if (!d || !isFinite(d)) return 'Could not read this video. Try MP4, MOV or WebM.';
+  if (d > SHORT_MAX_SECONDS) return 'Videos up to 40 minutes are supported.';
+  if (d < 2) return 'This video is too short to shorten.';
+  return '';
+}
+function shortPlan(duration, target){
+  target = Math.max(1, Math.round(+target || 1));
+  let n = Math.max(1, Math.min(8, Math.round(target / 2.5)));
+  if (target < 2 || (duration && duration - target < 2)) n = 1;
+  else if (duration) {
+    // Leave enough room between moments that they never overlap.
+    const maxByRoom = Math.max(1, Math.floor((duration - target) / 1.5) + 1);
+    n = Math.min(n, maxByRoom);
+  }
+  const T = n > 1 ? 0.25 : 0;
+  const d = n === 1 ? target : (target + (n - 1) * T) / n;
+  return { n, T, d };
+}
+function shortPlanText(st){
+  if (!st.duration) return 'Choose a video to see the cut plan.';
+  const p = shortPlan(st.duration, st.target);
+  return p.n === 1
+    ? 'One continuous ' + fmtTime(st.target) + ' moment — no cuts.'
+    : p.n + ' moments across your video · about ' + p.d.toFixed(1) + 's each · ' + p.T.toFixed(2) + 's smooth blend';
+}
+function shortTargetButtons(st){
+  return [5,10,15,30,60].map(v =>
+    '<button class="chip' + (st.target === v ? ' active' : '') + '" data-short-target="' + v + '">' + v + 's</button>').join('');
+}
+function shortStatusHTML(st){
+  if (st.probing) return 'Reading video length…';
+  if (!st.files.length) return 'No video chosen yet';
+  return esc(st.files[0].name) + ' · ' + fmtTime(st.duration) + ' · ' + fmt(st.files[0].size);
+}
+function shortUploadStep(){
+  const st = S.shorten;
+  const right = '<div class="card pad">' +
+    '<h3>Final video length</h3>' +
+    '<p class="hint">We pick moments across your video and join them with smooth transitions.</p>' +
+    '<label class="field-label">Length in seconds</label>' +
+    '<div class="size-row"><input type="number" class="num-input" id="shortTarget" min="1" step="1" value="' + st.target + '"><span class="hint">seconds</span></div>' +
+    '<div class="pos-row" style="margin-top:10px">' + shortTargetButtons(st) + '</div>' +
+    '<div class="hint" id="shortPlan" style="margin-top:12px">' + shortPlanText(st) + '</div>' +
+  '</div>';
+  return '<div class="flow-grid">' + dropCardHTML('shorten') + '<div>' + right +
+    '<button class="btn primary" id="continueBtn" style="margin-top:16px;width:100%;justify-content:center">Continue ' + ic('arrowUR') + '</button>' +
+    '</div></div>';
+}
+function shortSettingsStep(){
+  const st = S.shorten, p = shortPlan(st.duration, st.target);
+  return '<div class="flow-grid">' +
+    '<div class="card pad"><h3>Your video</h3>' +
+      '<div class="out-line"><span>File</span><b style="max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(st.files[0].name) + '</b></div>' +
+      '<div class="out-line"><span>Original length</span><b>' + fmtTime(st.duration) + '</b></div>' +
+      '<div class="out-line"><span>Final length</span><b>' + fmtTime(st.target) + '</b></div>' +
+      '<div class="out-line"><span>Cut style</span><b>' + (p.n === 1 ? 'Continuous' : 'Smooth blend') + '</b></div>' +
+    '</div>' +
+    '<div><div class="card pad"><h3>Smart cut</h3>' +
+      '<p class="hint">' + (p.n === 1
+        ? 'A single continuous moment, so there are no cuts.'
+        : 'We take ' + p.n + ' moments from across your video and blend them with ' + p.T.toFixed(2) + 's transitions, so the result plays smoothly.') + '</p>' +
+      '<label class="field-label">Final length (seconds)</label>' +
+      '<div class="size-row"><input type="number" class="num-input" id="shortTarget2" min="1" step="1" value="' + st.target + '"><span class="hint">seconds</span></div>' +
+      '<div class="pos-row" style="margin-top:10px">' + shortTargetButtons(st) + '</div>' +
+      '<div class="hint" id="shortPlan2" style="margin-top:12px">' + shortPlanText(st) + '</div>' +
+    '</div>' +
+    '<div class="props-actions"><button class="btn ghost" id="settingsBack">Back</button>' +
+      '<button class="btn primary" id="runBtn">Shorten video</button></div>' +
+    '</div></div>';
+}
+// Read duration without decoding the whole file. WebM files sometimes report
+// Infinity until the browser is asked to seek, so handle that too.
+function readVideoDuration(file){
+  return new Promise(resolve => {
+    let url;
+    try { url = URL.createObjectURL(file); } catch (e) { resolve(0); return; }
+    const v = document.createElement('video');
+    v.preload = 'metadata'; v.muted = true; v.playsInline = true;
+    let done = false, timer = 0;
+    const finish = d => {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      resolve(d > 0 && isFinite(d) ? d : 0);
+    };
+    const maybe = () => { if (isFinite(v.duration) && v.duration > 0) finish(v.duration); };
+    v.onloadedmetadata = () => {
+      if (isFinite(v.duration) && v.duration > 0) return finish(v.duration);
+      try { v.currentTime = 1e7; } catch (e) { finish(0); }
+    };
+    v.ondurationchange = maybe;
+    v.ontimeupdate = maybe;
+    v.onerror = () => finish(0);
+    timer = setTimeout(() => finish(isFinite(v.duration) ? v.duration : 0), 12000);
+    v.src = url;
+  });
+}
+async function probeFileDuration(file){
+  await loadEngine();
+  const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.mp4'])[0].toLowerCase();
+  const name = 'probe_input' + ext;
+  await ffmpeg.writeFile(name, new Uint8Array(await file.arrayBuffer()));
+  try { return await probeInput(name); }
+  finally { try { await ffmpeg.deleteFile(name); } catch (e) {} }
+}
+function shortStarts(duration, plan){
+  const { n, d } = plan;
+  const margin = Math.min(2, Math.max(0.25, duration * 0.02));
+  if (n === 1) return [Math.max(0, (duration - d) / 2)];
+  const first = Math.min(margin, Math.max(0, duration - d));
+  const last = Math.max(first, duration - d - margin);
+  return Array.from({ length: n }, (_, i) => first + (last - first) * (i / (n - 1)));
+}
+function snapStarts(starts, keyframes, d, duration){
+  if (!keyframes.length) return starts;
+  const out = [];
+  let minStart = 0;
+  const maxStart = Math.max(0, duration - d);
+  for (const desired of starts) {
+    let best = null, bestDist = Infinity;
+    for (const k of keyframes) {
+      if (k < minStart - 0.001 || k > maxStart + 0.001) continue;
+      const dist = Math.abs(k - desired);
+      if (dist < bestDist) { bestDist = dist; best = k; }
+    }
+    let s = best != null && bestDist <= Math.max(2, d * 0.75) ? best : desired;
+    s = Math.min(maxStart, Math.max(minStart, s));
+    out.push(s);
+    minStart = s + d + 0.05;
+  }
+  return out;
+}
+function bindShortenFlow(){
+  const st = S.shorten;
+  $('flowBack').onclick = () => {
+    if (st.step === 0 || st.step === 2 || st.step === 3) go('home');
+    else { st.step = 0; render(); }
+  };
+  const bindTarget = id => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('input', e => {
+      st.target = Math.max(1, Math.round(+e.target.value || 1));
+      const p = $('shortPlan') || $('shortPlan2');
+      if (p) p.textContent = shortPlanText(st);
+    });
+    el.addEventListener('blur', () => {
+      if (st.duration && st.target >= st.duration) st.target = Math.max(1, Math.floor(st.duration - 1));
+      render();
+    });
+  };
+  const bindPresets = () => document.querySelectorAll('[data-short-target]').forEach(b => b.onclick = () => {
+    const v = +b.dataset.shortTarget;
+    if (st.duration && v >= st.duration) return toast('Choose a length shorter than the original');
+    st.target = v;
+    render();
+  });
+  if (st.step === 0) {
+    const setFile = async files => {
+      const file = files[0];
+      if (!file) return;
+      if (files.length > 1) toast('Shortener uses one clip at a time — using the first');
+      st.files = [file];
+      st.sel = new Set([0]);
+      st.duration = 0; st.segments = [];
+      st.probing = true;
+      const token = ++st.probeToken;
+      render();
+      let d = await readVideoDuration(file);
+      if (token !== st.probeToken) return;
+      if (!d) {
+        try { const info = await probeFileDuration(file); d = info.duration; } catch (e) {}
+      }
+      if (token !== st.probeToken) return;
+      st.probing = false;
+      const err = shortDurationError(d);
+      if (err) {
+        st.files = []; st.sel = new Set(); st.duration = 0;
+        toast(err); render(); return;
+      }
+      st.duration = d;
+      if (st.target >= d) st.target = Math.max(1, Math.floor(d / 2));
+      render();
+    };
+    $('browseFiles').onclick = () => pickVideos(files => { if (files.length) setFile(files); });
+    $('browseFolder').onclick = () => pickVideos(files => { if (files.length) setFile(files); }, true);
+    bindDrop(files => { if (files.length) setFile(files); });
+    $('pickedInfo').innerHTML = shortStatusHTML(st);
+    bindTarget('shortTarget');
+    bindPresets();
+    $('continueBtn').onclick = () => {
+      if (st.probing) return toast('Still reading your video…');
+      if (!st.files.length) return toast('Choose a video first');
+      const err = shortDurationError(st.duration);
+      if (err) return toast(err);
+      if (st.target >= st.duration) return toast('Final length must be shorter than the original');
+      st.step = 1; render();
+    };
+  }
+  if (st.step === 1) {
+    $('settingsBack').onclick = () => { st.step = 0; render(); };
+    bindTarget('shortTarget2');
+    bindPresets();
+    $('runBtn').onclick = () => {
+      if (st.target >= st.duration) return toast('Final length must be shorter than the original');
+      startJob('shorten');
+    };
+  }
+  if (st.step === 2) {
+    $('cancelBtn').onclick = cancelJob;
+    updateProgressUI(st.lastJob, null);
+  }
+  if (st.step === 3) {
+    const again = $('againBtn');
+    if (again) again.onclick = () => {
+      st.step = 0; st.files = []; st.sel = new Set(); st.lastJob = null;
+      st.duration = 0; st.segments = []; st.probing = false; st.probeToken++;
+      render();
+    };
+    document.querySelectorAll('[data-done-preview]').forEach(b => b.onclick = () => {
+      const job = st.lastJob;
+      const o = job && job.outputs[+b.dataset.donePreview];
+      if (o) openPreview(o);
+    });
+    const share = $('shareBtn');
+    if (share) share.onclick = async () => {
+      const job = st.lastJob, o = job && job.outputs[0];
+      if (!o) return;
+      try {
+        const blob = await (await fetch(o.url)).blob();
+        const file = new File([blob], o.name, {type:'video/mp4'});
+        if (navigator.canShare && navigator.canShare({files:[file]})) await navigator.share({files:[file], title:'Rawkit'});
+        else if (navigator.share) await navigator.share({title:'Rawkit', text:o.name});
+        else toast('Sharing not supported here — use Save video');
+      } catch(e){}
+    };
+    const zip = $('zipBtn');
+    if (zip) zip.onclick = () => zipAndDownload(st.lastJob.outputs, 'rawkit-shortened.zip', zip);
+  }
 }
 // ---- step 1: settings ----
 function videoListHTML(kind){
@@ -1157,6 +1426,7 @@ function textPropsCard(){
 }
 function settingsStep(kind){
   const st = S[kind];
+  if (kind === 'shorten') return shortSettingsStep();
   const n = kind === 'text' ? st.files.length : st.sel.size;
   const cta = kind === 'endslate'
     ? 'Add endslate to ' + n + (n===1?' video':' videos')
@@ -1241,7 +1511,7 @@ function processingStep(kind){
   const running = job && job.status === 'running';
   return '<div class="card">' +
     '<div class="progress-card">' +
-      '<h3>' + (kind==='endslate'?'Adding endslate…':'Adding text…') + '</h3>' +
+      '<h3>' + (KIND_LABEL[kind] ? (kind==='shorten'?'Shortening…':kind==='endslate'?'Adding endslate…':'Adding text…') : 'Working…') + '</h3>' +
       '<div class="bar"><i id="progBar"></i></div>' +
       '<div class="stage" id="stageText">' + (running ? 'Starting…' : 'Preparing…') + '</div>' +
     '</div>' +
@@ -1289,14 +1559,14 @@ function progressView(){
   let live = '';
   if (active && active.status === 'running') {
     live = '<div class="card" style="margin-bottom:20px">' +
-      '<div class="progress-card"><h3>' + (active.kind==='endslate'?'Adding endslate…':'Adding text…') + '</h3>' +
+      '<div class="progress-card"><h3>' + (active.kind==='shorten'?'Shortening…':active.kind==='endslate'?'Adding endslate…':'Adding text…') + '</h3>' +
         '<div class="bar"><i id="progBar"></i></div><div class="stage" id="stageText">Working…</div>' +
         '<button class="btn secondary preview-btn" id="activePreviewBtn" data-job-preview="' + active.id + '" style="margin:12px 0 0"' + (active.outputs.length ? '' : ' disabled') + '>' + ic('play') + ' Preview finished clip</button></div>' +
       '<div id="queueList">' + queueRowsHTML(active) + '</div></div>';
   }
   const history = S.jobs.length ? S.jobs.map(j =>
-    '<div class="jobrow"><span class="thumb" style="width:40px;height:40px;border-radius:12px;background:' + (KIND_TINT[j.kind]||KIND_TINT.endslate)[0] + ';color:' + (KIND_TINT[j.kind]||KIND_TINT.endslate)[1] + ';display:grid;place-items:center">' + ic(j.kind==='endslate'?'wand':'type') + '</span>' +
-      '<span><span class="t">' + (j.kind==='endslate'?'Add Endslate':'Add Text') + '</span>' +
+    '<div class="jobrow"><span class="thumb" style="width:40px;height:40px;border-radius:12px;background:' + (KIND_TINT[j.kind]||KIND_TINT.endslate)[0] + ';color:' + (KIND_TINT[j.kind]||KIND_TINT.endslate)[1] + ';display:grid;place-items:center">' + ic(KIND_ICON[j.kind]||'film') + '</span>' +
+      '<span><span class="t">' + (KIND_LABEL[j.kind]||'Video') + '</span>' +
       '<div class="d">' + j.total + ' video' + (j.total>1?'s':'') + ' · ' + new Date(j.started).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) + '</div></span>' +
       '<span class="st pill ' + (j.status==='done'?'done':j.status==='running'?'rendering':'cancelled') + '">' +
         (j.status==='done' ? j.done + ' done' : j.status==='running' ? 'Running' : j.status) + '</span>' +
@@ -1428,7 +1698,8 @@ function bindView(route){
       else toast(t.name + ' is coming soon');
     });
   }
-  if (route === 'endslate' || route === 'text') bindFlow(route);
+  if (route === 'shorten') bindShortenFlow();
+  else if (route === 'endslate' || route === 'text') bindFlow(route);
   if (route === 'progress') {
     updateProgressUI(S.activeJob, null);
     document.querySelectorAll('[data-job-preview]').forEach(b => b.onclick = () => {
@@ -1449,8 +1720,10 @@ function bindView(route){
       S.jobs = [];
       S.text.lastJob = null;
       S.endslate.lastJob = null;
+      S.shorten.lastJob = null;
       if (S.text.step === 3) S.text.step = S.text.files.length ? 1 : 0;
       if (S.endslate.step === 3) S.endslate.step = S.endslate.files.length ? 1 : 0;
+      if (S.shorten.step === 3) S.shorten.step = S.shorten.files.length ? 1 : 0;
       render();
       toast('Cleared this device');
     };
@@ -1511,6 +1784,7 @@ function hasToolWork(kind){
   const st = S[kind];
   if (st.files.length) return true;
   if (kind === 'text') return !!(st.hookSource.length || st.pasteText.trim());
+  if (kind === 'shorten') return false;
   return !!st.custom;
 }
 function clearTool(kind){
@@ -1524,8 +1798,11 @@ function clearTool(kind){
       color:'#ffffff', fadeOut:false, fadeStart:2, endslates:new Set(), lastJob:null,
       previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0,
     });
-  } else {
+  } else if (kind === 'endslate') {
     Object.assign(st, {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null});
+  } else {
+    Object.assign(st, {step:0, files:[], sel:new Set(), duration:0, target:10, probing:false,
+      probeToken:(st.probeToken || 0) + 1, segments:[], lastJob:null});
   }
   if (previewEndUrl) { try { URL.revokeObjectURL(previewEndUrl); } catch(e){} }
   previewEndUrl = null; previewEndCustomRef = null; previewEndDur = 0;
@@ -2480,6 +2757,92 @@ async function probeInput(inName){
   collectLogs=false;
   return probe(logLines.join('\n'));
 }
+// Keyframes usually sit on scene changes. Decoding only those frames gives us
+// clean cut points without scanning the whole video.
+async function keyframeTimes(inName){
+  collectLogs = true; logLines = [];
+  try {
+    await ffmpeg.exec(['-hide_banner','-skip_frame','nokey','-i',inName,
+      '-map','0:v:0','-vf','showinfo','-an','-f','null','-']);
+  } catch (e) {}
+  collectLogs = false;
+  const times = [], re = /pts_time:(\d+(?:\.\d+)?)/g, text = logLines.join('\n');
+  let m;
+  while ((m = re.exec(text))) times.push(+m[1]);
+  return [...new Set(times)].sort((a,b) => a - b);
+}
+
+// ---- Video Shortener render ----
+async function renderShortenOne(file, st, onProgress, onPhase){
+  await loadEngine();
+  const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.mp4'])[0].toLowerCase();
+  const inName = 'short_in' + ext;
+  await ffmpeg.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
+  try {
+    progressCb = null;
+    onPhase('Reading video…');
+    const info = await probeInput(inName);
+    if (!info.duration || !info.width || !info.height)
+      throw new Error('Could not read this video. Try a different clip (MP4 or MOV works best).');
+    const duration = info.duration;
+    const durErr = shortDurationError(duration);
+    if (durErr) throw new Error(durErr);
+    const target = Math.min(Math.round(st.target), Math.max(1, Math.floor(duration - 1)));
+    if (target >= duration) throw new Error('Final length must be shorter than the original.');
+    const plan = shortPlan(duration, target);
+    let starts = shortStarts(duration, plan);
+    onPhase('Finding clean cut points…');
+    const keys = await keyframeTimes(inName);
+    starts = snapStarts(starts, keys, plan.d, duration);
+    st.segments = starts.map(s => ({ start:s, duration:plan.d }));
+
+    onPhase('Rendering…');
+    const d = plan.d.toFixed(3), T = plan.T.toFixed(3);
+    const args = ['-hide_banner','-y'];
+    starts.forEach(s => args.push('-ss', s.toFixed(3), '-t', d, '-i', inName));
+    const parts = [];
+    starts.forEach((_, i) => {
+      const vLab = starts.length === 1 ? 'vout' : 'v' + i;
+      parts.push('[' + i + ':v]setpts=PTS-STARTPTS,scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,fps=30,format=yuv420p,' +
+        'tpad=stop_mode=clone:stop_duration=' + d + ',trim=duration=' + d + ',setpts=PTS-STARTPTS[' + vLab + ']');
+    });
+    let vPrev = 'v0';
+    for (let i = 1; i < starts.length; i++) {
+      const out = i === starts.length - 1 ? 'vout' : 'x' + i;
+      const offset = (i * (plan.d - plan.T)).toFixed(3);
+      parts.push('[' + vPrev + '][v' + i + ']xfade=transition=fade:duration=' + T + ':offset=' + offset + '[' + out + ']');
+      vPrev = out;
+    }
+    if (info.hasAudio) {
+      starts.forEach((_, i) => {
+        const aLab = starts.length === 1 ? 'aout' : 'a' + i;
+        parts.push('[' + i + ':a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,' +
+          'apad=whole_dur=' + d + ',atrim=duration=' + d + '[' + aLab + ']');
+      });
+      let aPrev = 'a0';
+      for (let i = 1; i < starts.length; i++) {
+        const out = i === starts.length - 1 ? 'aout' : 'ax' + i;
+        parts.push('[' + aPrev + '][a' + i + ']acrossfade=d=' + T + ':c1=tri:c2=tri[' + out + ']');
+        aPrev = out;
+      }
+    }
+    args.push('-filter_complex', parts.join(';'), '-map', '[vout]');
+    if (info.hasAudio) args.push('-map', '[aout]'); else args.push('-an');
+    args.push('-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p');
+    if (info.hasAudio) args.push('-c:a','aac','-b:a','160k','-ar','48000','-ac','2');
+    args.push('-t', target.toFixed(3), '-movflags','+faststart','out.mp4');
+    progressCb = onProgress;
+    const code = await ffmpeg.exec(args);
+    progressCb = null;
+    if (code !== 0) throw new Error('The shorten render failed. The clip may be too long for this device — try a shorter one.');
+    const data = await ffmpeg.readFile('out.mp4');
+    return new Blob([data], {type:'video/mp4'});
+  } finally {
+    progressCb = null;
+    try { await ffmpeg.deleteFile(inName); } catch (e) {}
+    try { await ffmpeg.deleteFile('out.mp4'); } catch (e) {}
+  }
+}
 
 // ---- Add Endslate render ----
 async function renderEndslateOne(file, st){
@@ -2631,9 +2994,10 @@ function updateProgressUI(job, pct){
   const stage=$('stageText');
   if (stage && job.status==='running'){
     const i=job.current||0;
+    const phase = job.phase || 'Rendering…';
     stage.textContent = pct != null
-      ? 'Video ' + (i+1) + ' of ' + job.total + ' · Rendering… ' + Math.round(pct*100) + '%'
-      : 'Video ' + (i+1) + ' of ' + job.total + ' · Preparing…';
+      ? 'Video ' + (i+1) + ' of ' + job.total + ' · ' + phase + ' ' + Math.round(pct*100) + '%'
+      : 'Video ' + (i+1) + ' of ' + job.total + ' · ' + phase;
   }
   const q=$('queueList');
   if (q) q.innerHTML = queueRowsHTML(job);
@@ -2653,7 +3017,7 @@ async function startJob(kind){
     go('progress'); return;
   }
   const st=S[kind];
-  const pairs = kind === 'text'
+  const pairs = kind === 'text' || kind === 'shorten'
     ? st.files.map((f,i)=>({f,i}))
     : st.files.map((f,i)=>({f,i})).filter(x=>st.sel.has(x.i));
   if (!pairs.length) return toast('Select at least one video');
@@ -2675,6 +3039,10 @@ async function startJob(kind){
       let blob;
       if (kind === 'endslate') {
         blob = await renderEndslateOne(files[i], st);
+      } else if (kind === 'shorten') {
+        blob = await renderShortenOne(files[i], st,
+          p => updateProgressUI(job, p),
+          phase => { job.phase = phase; updateProgressUI(job, null); });
       } else {
         const addEnd = st.endslates.has(pairs[i].i);
         blob = await renderTextOne(files[i], st, st.hooks[pairs[i].i], posFor(pairs[i].i), st.fadeOut && !addEnd);
@@ -2686,7 +3054,7 @@ async function startJob(kind){
       if (job.cancel) break;
       const url=URL.createObjectURL(blob);
       const base=files[i].name.replace(/\.[^.]+$/,'');
-      const name=base+(kind==='endslate'?'-endslate':'-text')+'.mp4';
+      const name=base+(kind==='endslate'?'-endslate':kind==='text'?'-text':'-short')+'.mp4';
       job.items[i].status='done';
       const output = {id:uid(), name, url, size:blob.size, kind, ts:Date.now(), blob};
       job.outputs.push(output);
@@ -2819,9 +3187,10 @@ document.addEventListener('keydown', e => {
   hydrated = true;
   const route = (location.hash.replace(/^#\//,'') || '').split('?')[0];
   if (reload) {
-    const tool = route === 'text' || route === 'endslate' ? route
+    const isTool = r => r === 'text' || r === 'endslate' || r === 'shorten';
+    const tool = isTool(route) ? route
       : route ? 'home'
-      : storedRoute === 'text' || storedRoute === 'endslate' ? storedRoute : 'home';
+      : isTool(storedRoute) ? storedRoute : 'home';
     S.route = tool;
     const wanted = '#/' + tool;
     if (location.hash !== wanted) history.replaceState(null, '', wanted);
