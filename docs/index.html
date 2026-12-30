@@ -313,6 +313,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, .vrow:focus-v
 .modal-video{display:block; width:100%; max-height:70vh; border-radius:14px; background:#000}
 .modal-foot{display:flex; align-items:center; gap:12px; margin-top:14px; font-size:12px; color:var(--muted)}
 .modal-foot .btn{margin-left:auto}
+.confirm-card{width:min(440px,100%)}
+.confirm-text{margin:0 0 18px; font-size:13px; line-height:1.55; color:var(--muted)}
+.confirm-actions{display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap}
+.btn.danger{background:#c94747; border-color:#c94747; color:#fff}
+.btn.danger:hover{background:#b43d3d; border-color:#b43d3d}
 .jobrow{display:flex; align-items:center; gap:14px; padding:16px 20px; border-bottom:1px solid #f2f2f6; font-size:13.5px}
 .jobrow:last-child{border-bottom:0}
 .jobrow .t{font-weight:700}
@@ -790,8 +795,14 @@ function applyAccent(route){
 }
 const KIND_TINT = { endslate:['#e7ebf8','#4c5c99'], text:['#e4efed','#44726b'] };
 
+let lastViewKey = null;
 function render(){
   const route = S.route;
+  const st = S[route];
+  const viewKey = route + ':' + (st && st.step != null ? st.step : '');
+  const sameView = viewKey === lastViewKey;
+  const scrollY = sameView ? (window.scrollY || window.pageYOffset || 0) : 0;
+  const listTops = sameView ? Array.from(document.querySelectorAll('.list-scroll'), el => el.scrollTop) : [];
   applyAccent(route);
   document.body.classList.toggle('text-wide', route === 'text');
   document.body.classList.toggle('flow-lock', route === 'text' || route === 'endslate');
@@ -806,7 +817,16 @@ function render(){
   else if (route === 'report') app.innerHTML = reportView();
   else app.innerHTML = homeView();
   bindView(route);
-  window.scrollTo(0,0);
+  // Keep the user where they were while editing. A new step or route still
+  // starts at the top, but re-rendering the same panel must not jump the
+  // page or the video list away from the clip being edited.
+  if (sameView) {
+    window.scrollTo(0, scrollY);
+    document.querySelectorAll('.list-scroll').forEach((el,i) => {
+      if (listTops[i] != null) el.scrollTop = listTops[i];
+    });
+  } else window.scrollTo(0,0);
+  lastViewKey = viewKey;
   schedulePersist();
 }
 
@@ -1320,6 +1340,7 @@ function removeVideoAt(kind, i){
   }
   if (!st.files.length) st.step = 0;
   render();
+  if (kind === 'text') scrollRowWithinList(st.previewIdx);
   toast('Video removed');
 }
 function bindView(route){
@@ -1410,11 +1431,66 @@ function bindView(route){
   }
 }
 
+function hasToolWork(kind){
+  const st = S[kind];
+  if (st.files.length) return true;
+  if (kind === 'text') return !!(st.hookSource.length || st.pasteText.trim());
+  return !!st.custom;
+}
+function clearTool(kind){
+  const st = S[kind];
+  if (kind === 'text') {
+    if (st.previewUrl) { try { URL.revokeObjectURL(st.previewUrl); } catch(e){} }
+    Object.assign(st, {
+      step:0, files:[], sel:new Set(), hooks:[], hookSource:[], hookCycle:0,
+      srcMode:'csv', csvName:'', pasteText:'', style:'classic', weight:600,
+      weightTouched:false, size:12, pos:'center', defaultPos:'center', positions:{},
+      color:'#ffffff', fadeOut:false, fadeStart:2, endslates:new Set(), lastJob:null,
+      previewUrl:null, previewIdx:0, focusIdx:0, selRows:new Set([0]), anchor:0,
+    });
+  } else {
+    Object.assign(st, {step:0, files:[], sel:new Set(), esType:'default', custom:null, overlap:1.2, lastJob:null});
+  }
+  if (previewEndUrl) { try { URL.revokeObjectURL(previewEndUrl); } catch(e){} }
+  previewEndUrl = null; previewEndCustomRef = null; previewEndDur = 0;
+}
+// Warn before Back removes the current tool's videos and edits.
+function confirmLeave(onGo){
+  const old = $('confirmModal');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'modal'; el.id = 'confirmModal';
+  el.innerHTML = '<div class="modal-card confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">' +
+    '<div class="modal-head"><span class="modal-title" id="confirmTitle">Go back?</span></div>' +
+    '<p class="confirm-text">Going back will remove your videos, text and settings. This can’t be undone.</p>' +
+    '<div class="confirm-actions">' +
+      '<button class="btn ghost" id="stayBtn">Stay here</button>' +
+      '<button class="btn primary danger" id="leaveBtn">Go back and clear everything</button>' +
+    '</div></div>';
+  document.body.appendChild(el);
+  const stay = $('stayBtn'), leave = $('leaveBtn');
+  if (stay) stay.focus();
+  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey);
+  el.addEventListener('click', e => { if (e.target === el) close(); });
+  if (stay) stay.onclick = close;
+  if (leave) leave.onclick = () => { close(); onGo(); };
+}
+function backToUpload(kind){
+  const st = S[kind];
+  if (!hasToolWork(kind)) { st.step = 0; render(); return; }
+  confirmLeave(() => { clearTool(kind); st.step = 0; render(); });
+}
 function bindFlow(kind){
   const st = S[kind];
   $('flowBack').onclick = () => {
-    if (st.step === 0 || st.step === 2 || st.step === 3) go('home');
-    else { st.step = 0; render(); }
+    if (st.step === 1) { backToUpload(kind); return; }
+    if (st.step === 0 && hasToolWork(kind)) {
+      confirmLeave(() => { clearTool(kind); go('home'); });
+      return;
+    }
+    go('home');
   };
   if (st.step === 0) {
     const setFiles = files => {
@@ -1486,7 +1562,7 @@ function bindFlow(kind){
     };
   }
   if (st.step === 1) {
-    $('settingsBack').onclick = () => { st.step = 0; render(); };
+    $('settingsBack').onclick = () => backToUpload(kind);
     document.querySelectorAll('[data-delrow]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       removeVideoAt(kind, +b.dataset.delrow);
@@ -1612,6 +1688,7 @@ function bindFlow(kind){
       updateTextPreview();
       updateRowSelectionUI();
       syncPosUI();
+      scrollRowWithinList(previewIndex());
       const kc = $('keysClose');
       if (kc) kc.onclick = () => { S.keysOpen = false; render(); };
       const kt = $('keysToggle');
@@ -1667,6 +1744,17 @@ function syncPosUI(){
   if (hint) hint.textContent = st.selRows.size > 1 ? st.selRows.size + ' videos selected' : 'selected video';
   syncFadeUI();
 }
+// Scroll only the video list, never the page, so the clip being edited stays
+// visible while the user works in the text/properties panels.
+function scrollRowWithinList(i){
+  const el = document.querySelector('.map-row[data-row="' + i + '"]');
+  if (!el) return;
+  const sc = el.closest('.list-scroll');
+  if (!sc) return;
+  const er = el.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+  if (er.top < sr.top) sc.scrollTop -= Math.ceil(sr.top - er.top);
+  else if (er.bottom > sr.bottom) sc.scrollTop += Math.ceil(er.bottom - sr.bottom);
+}
 // Fade out only exists for videos that do not have Add endslate toggled on.
 function syncFadeUI(){
   const p = $('fadeProp');
@@ -1704,6 +1792,7 @@ function selectRow(i, ev){
   st.focusIdx = active;
   updateRowSelectionUI();
   setupPreviewVideo(); updateTextPreview(); syncPosUI();
+  scrollRowWithinList(active);
 }
 function previewIndex(){
   const st = S.text;
@@ -2581,8 +2670,7 @@ document.addEventListener('click', e => { if (!e.target.closest('.create-wrap'))
 
 // ---- keyboard navigation for the Add Text video list ----
 function scrollFocusIntoView(){
-  const el = document.querySelector('.map-row[data-row="' + S.text.focusIdx + '"]');
-  if (el) el.scrollIntoView({block:'nearest'});
+  scrollRowWithinList(S.text.focusIdx);
 }
 document.addEventListener('keydown', e => {
   if (S.route !== 'text' || S.text.step !== 1) return;
