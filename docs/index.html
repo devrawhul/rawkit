@@ -767,6 +767,15 @@ function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt
 let appNavHash = null;
 let navGuard = false;
 let leavePromptOpen = false;
+// Refreshing or closing the tab can discard work in progress (a running
+// render is cancelled, and storage may be full), so browsers get the native
+// "Leave site?" warning too. Custom modal text is not allowed here.
+window.addEventListener('beforeunload', e => {
+  const busy = S.jobs.some(j => j.status === 'running');
+  if (!busy && !hasToolWork('text') && !hasToolWork('endslate')) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 function go(route){
   if (location.hash === '#/' + route) { render(); return; }
   appNavHash = '#/' + route;
