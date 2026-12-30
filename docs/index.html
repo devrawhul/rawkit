@@ -761,7 +761,17 @@ function fmt(n){ const u=['B','KB','MB','GB']; let i=0,x=n; while(x>=1024&&i<3){
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 
 // ---------------- router ----------------
-function go(route){ if (location.hash === '#/' + route) render(); else location.hash = '#/' + route; }
+// Programmatic navigation is marked so the browser Back button can be
+// treated differently: app Back buttons keep their normal behavior, while
+// leaving an edited tool with browser history asks before clearing it.
+let appNavHash = null;
+let navGuard = false;
+let leavePromptOpen = false;
+function go(route){
+  if (location.hash === '#/' + route) { render(); return; }
+  appNavHash = '#/' + route;
+  location.hash = appNavHash;
+}
 // Open a tool fresh — or jump to its live job if one is running.
 function openTool(kind){
   const st = S[kind];
@@ -775,7 +785,44 @@ function openTool(kind){
   go(kind);
 }
 window.addEventListener('hashchange', () => {
-  S.route = (location.hash.replace(/^#\//,'') || 'home').split('?')[0];
+  const to = (location.hash.replace(/^#\//,'') || 'home').split('?')[0];
+  if (navGuard) {
+    navGuard = false;
+    S.route = to;
+    closeMenu();
+    render();
+    return;
+  }
+  if (appNavHash && location.hash === appNavHash) {
+    appNavHash = null;
+    S.route = to;
+    closeMenu();
+    render();
+    return;
+  }
+  appNavHash = null;
+  const from = S.route;
+  if ((from === 'text' || from === 'endslate') && to !== from && hasToolWork(from)) {
+    if (leavePromptOpen) {
+      navGuard = true;
+      location.hash = '#/' + from;
+      return;
+    }
+    // Browser Back/Forward away from a tool with unsaved work. Put the URL
+    // back, then let the user decide whether to stay or clear and leave.
+    navGuard = true;
+    location.hash = '#/' + from;
+    leavePromptOpen = true;
+    confirmLeave(() => {
+      leavePromptOpen = false;
+      clearTool(from);
+      appNavHash = '#/' + to;
+      S.route = to;
+      location.hash = '#/' + to;
+    }, () => { leavePromptOpen = false; });
+    return;
+  }
+  S.route = to;
   closeMenu();
   render();
 });
@@ -826,6 +873,9 @@ function render(){
       if (listTops[i] != null) el.scrollTop = listTops[i];
     });
   } else window.scrollTo(0,0);
+  // Editing text/properties should always show which clip it applies to, so
+  // bring the selected row back into the list even if the user scrolled away.
+  if (route === 'text' && S.text.step === 1) scrollRowWithinList(previewIndex());
   lastViewKey = viewKey;
   schedulePersist();
 }
@@ -1455,7 +1505,7 @@ function clearTool(kind){
   previewEndUrl = null; previewEndCustomRef = null; previewEndDur = 0;
 }
 // Warn before Back removes the current tool's videos and edits.
-function confirmLeave(onGo){
+function confirmLeave(onGo, onCancel){
   const old = $('confirmModal');
   if (old) old.remove();
   const el = document.createElement('div');
@@ -1470,27 +1520,22 @@ function confirmLeave(onGo){
   document.body.appendChild(el);
   const stay = $('stayBtn'), leave = $('leaveBtn');
   if (stay) stay.focus();
-  const close = () => { el.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+  const close = cancelled => {
+    el.remove();
+    document.removeEventListener('keydown', onKey);
+    if (cancelled && onCancel) onCancel();
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(true); } };
   document.addEventListener('keydown', onKey);
-  el.addEventListener('click', e => { if (e.target === el) close(); });
-  if (stay) stay.onclick = close;
-  if (leave) leave.onclick = () => { close(); onGo(); };
-}
-function backToUpload(kind){
-  const st = S[kind];
-  if (!hasToolWork(kind)) { st.step = 0; render(); return; }
-  confirmLeave(() => { clearTool(kind); st.step = 0; render(); });
+  el.addEventListener('click', e => { if (e.target === el) close(true); });
+  if (stay) stay.onclick = () => close(true);
+  if (leave) leave.onclick = () => { close(false); onGo(); };
 }
 function bindFlow(kind){
   const st = S[kind];
   $('flowBack').onclick = () => {
-    if (st.step === 1) { backToUpload(kind); return; }
-    if (st.step === 0 && hasToolWork(kind)) {
-      confirmLeave(() => { clearTool(kind); go('home'); });
-      return;
-    }
-    go('home');
+    if (st.step === 0 || st.step === 2 || st.step === 3) go('home');
+    else { st.step = 0; render(); }
   };
   if (st.step === 0) {
     const setFiles = files => {
@@ -1562,7 +1607,7 @@ function bindFlow(kind){
     };
   }
   if (st.step === 1) {
-    $('settingsBack').onclick = () => backToUpload(kind);
+    $('settingsBack').onclick = () => { st.step = 0; render(); };
     document.querySelectorAll('[data-delrow]').forEach(b => b.onclick = e => {
       e.stopPropagation();
       removeVideoAt(kind, +b.dataset.delrow);
@@ -1622,6 +1667,7 @@ function bindFlow(kind){
         updateRowSelectionUI();
         if (changed) setupPreviewVideo(); else updateTextPreview();
         syncPosUI();
+        scrollRowWithinList(st.previewIdx);
       }));
       document.querySelectorAll('[data-style]').forEach(b => b.onclick = () => {
         st.style = b.dataset.style;
@@ -1632,6 +1678,7 @@ function bindFlow(kind){
         st.weight = +b.dataset.weight; st.weightTouched = true;
         document.querySelectorAll('[data-weight]').forEach(x => x.classList.toggle('active', x === b));
         updateTextPreview();
+        scrollRowWithinList(st.previewIdx);
       });
       const sizeRange = $('sizeRange'), sizeNum = $('sizeNum');
       const setSize = v => {
@@ -1640,6 +1687,7 @@ function bindFlow(kind){
         sizeRange.value = v; sizeNum.value = v;
         $('sizeLabel').textContent = sizeName(v);
         updateTextPreview();
+        scrollRowWithinList(st.previewIdx);
       };
       sizeRange.addEventListener('input', e => setSize(e.target.value));
       sizeNum.addEventListener('input', e => { if (e.target.value !== '') setSize(e.target.value); });
@@ -1649,6 +1697,7 @@ function bindFlow(kind){
         const rows = st.selRows.size ? [...st.selRows] : (previewIndex() >= 0 ? [previewIndex()] : []);
         rows.forEach(i => { if (val === 'default') delete st.positions[i]; else st.positions[i] = val; });
         updateTextPreview(); syncPosUI();
+        scrollRowWithinList(st.previewIdx);
       });
       const clearCustom = id => {
         const el = $(id);
@@ -1659,6 +1708,7 @@ function bindFlow(kind){
         document.querySelectorAll('[data-color]').forEach(x => x.classList.toggle('sel', x === b));
         clearCustom('customColor');
         updateTextPreview();
+        scrollRowWithinList(st.previewIdx);
       });
       const cc = $('customColor');
       if (cc) cc.addEventListener('input', e => {
@@ -1666,6 +1716,7 @@ function bindFlow(kind){
         document.querySelectorAll('[data-color]').forEach(x => x.classList.remove('sel'));
         cc.parentElement.classList.add('sel'); cc.parentElement.style.background = st.color;
         updateTextPreview();
+        scrollRowWithinList(st.previewIdx);
       });
       const fadeToggle = $('fadeToggle');
       if (fadeToggle) fadeToggle.onclick = () => { st.fadeOut = !st.fadeOut; render(); };
@@ -1677,6 +1728,7 @@ function bindFlow(kind){
         if (fn && document.activeElement !== fn) fn.value = n;
         if (fl) fl.textContent = n.toFixed(2) + 's';
         updatePreviewFade(); schedulePersist();
+        scrollRowWithinList(st.previewIdx);
       };
       const fadeStartRange = $('fadeStartRange'), fadeStartNum = $('fadeStartNum');
       if (fadeStartRange) fadeStartRange.addEventListener('input', e => setFadeStart(e.target.value));
@@ -1688,7 +1740,6 @@ function bindFlow(kind){
       updateTextPreview();
       updateRowSelectionUI();
       syncPosUI();
-      scrollRowWithinList(previewIndex());
       const kc = $('keysClose');
       if (kc) kc.onclick = () => { S.keysOpen = false; render(); };
       const kt = $('keysToggle');
@@ -2650,7 +2701,7 @@ $('logoBtn').onclick = () => go('home');
 document.querySelectorAll('#navLinks a, #mobileNav a').forEach(a => a.onclick = () => go(a.dataset.route));
 $('searchInput').addEventListener('input', e => {
   S.query=e.target.value;
-  if (S.route !== 'home') { S.route='home'; location.hash='#/home'; }
+  if (S.route !== 'home') { S.route='home'; go('home'); }
   else render();
 });
 function closeMenu(){ $('createMenu').classList.add('hidden'); }
